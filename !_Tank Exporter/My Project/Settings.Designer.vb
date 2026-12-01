@@ -345,6 +345,18 @@ Namespace My
         <Global.System.Configuration.UserScopedSettingAttribute(),  _
          Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
          Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
+        Public Property blender_opt_out() As Boolean
+            Get
+                Return CType(Me("blender_opt_out"),Boolean)
+            End Get
+            Set
+                Me("blender_opt_out") = value
+            End Set
+        End Property
+
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("False")>  _
         Public Property stop_Loading_set() As Boolean
             Get
                 Return CType(Me("stop_Loading_set"),Boolean)

@@ -36,6 +36,7 @@ Module ModTankLoader
     Public obj_start, master_cnt, object_start, stride, ind_scale, object_count As Integer
     Public file_name As String = "vehicles/american/A01_T1_Cunningham/"
     Public current_tank_name As String = file_name
+    Public selected_primitive_path As String = ""
     Public short_tank_name As String = ""
     Public bsp_data() As Byte
     Public color_data() As Byte
@@ -572,7 +573,13 @@ Module ModTankLoader
         Dim old_file_name = file_name
         Try
 
-            If Not openVisual(file_name) Then
+            Dim visual_ok As Boolean
+            If PRIMITIVES_MODE Then
+                visual_ok = openVisualDirect(selected_primitive_path.Replace(".primitives_processed", ".visual_processed"))
+            Else
+                visual_ok = openVisual(file_name)
+            End If
+            If Not visual_ok Then
                 log_text.Append("File Not Found :" + file_name + vbCrLf)
                 Return False
             End If
@@ -584,11 +591,13 @@ Module ModTankLoader
 
         'Some tanks have the primuitive used stored in the visual files.
         'NOT ALL so we have to trap it.
-        file_name = get_actual_primitive_name()
-        If file_name = "" Then
-            file_name = old_file_name.Replace("model", "primitives_processed")
-        Else
-            file_name &= ".primitives_processed"
+        If Not PRIMITIVES_MODE Then
+            file_name = get_actual_primitive_name()
+            If file_name = "" Then
+                file_name = old_file_name.Replace("model", "primitives_processed")
+            Else
+                file_name &= ".primitives_processed"
+            End If
         End If
         frmMain.update_log("tank component name: " + file_name)
         Dim tank_long_name = long_name
@@ -608,6 +617,7 @@ Module ModTankLoader
         Dim buf() As Byte
         'first.. look in the res_mod folder for this tank model
         Dim t_path = My.Settings.res_mods_path + "\" + file_name.Replace("/", "\")
+        If PRIMITIVES_MODE Then t_path = selected_primitive_path
         If File.Exists(t_path) And Not LOADING_FBX Then
             'yes... read the file
             buf = File.ReadAllBytes(t_path)
@@ -844,7 +854,7 @@ next_m:
 
 
 
-            If Not String.IsNullOrEmpty(ordered_names(sg - sub_groups).color_name.Length) Then
+            If ordered_names(sg - sub_groups).color_name IsNot Nothing Then
                 has_color = True
             Else
                 has_color = False
@@ -970,6 +980,7 @@ next_m:
             frmMain.update_log("vh_header " + vh.header_text)
 
             vh.nVertice_count = vb_reader.ReadUInt32
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  vhdr sec=" & section_count.ToString & " header=[" & vh.header_text & "] stride=" & stride.ToString & " bpvt=" & BPVT_mode.ToString & " count=" & vh.nVertice_count.ToString & " vertbytes=" & ordered_names(section_count).vert_data.Length.ToString & vbCrLf)
             'now that we have a count.. lets see if we need to get the uv2 coords
             If ordered_names(sg - sub_groups).has_uv2 Then
                 If ordered_names(sg - sub_groups).uv2_name.Length > 2 Then
@@ -997,7 +1008,7 @@ next_m:
             'lets fill the tbuf with the data now
             'and store the indices and vertex data for export
 
-            ReDim tbuf(vh.nVertice_count + 3)
+            ReDim tbuf(vh.nVertice_count)
             i = 0
             Dim p As Integer = 6
             Dim color_buf_pointer As Integer = 0
@@ -1020,10 +1031,10 @@ next_m:
                 End If
                 _group(k).has_color = 0
 
-                Dim numVerts As UInt32
+                Dim pos As UInt32
 
                 Try
-                    numVerts = pGroups(k - object_start).nVertices_ - 1
+                    pos = pGroups(k - object_start).nVertices_ - 1
                     _group(k).startVertex_ = pGroups(k - object_start).startVertex_
                     _group(k).startIndex_ = pGroups(k - object_start).startIndex_
                     _group(k).nVertices_ = pGroups(k - object_start).nVertices_
@@ -1034,84 +1045,84 @@ next_m:
                 End Try
 
 
-                ReDim _group(k).vertices(numVerts + 1)
+                ReDim _group(k).vertices(pos + 1)
                 Dim color_runner As Integer = 0
-                For cnt = 0 To numVerts
+                For cnt = 0 To pos
                     Try
-                        tbuf(i) = New vertice_
+                        tbuf(cnt) = New vertice_
 
                     Catch ex As Exception
                         Return False
                     End Try
-                    tbuf(i).x = vb_reader.ReadSingle
-                    tbuf(i).y = vb_reader.ReadSingle
-                    tbuf(i).z = vb_reader.ReadSingle
+                    tbuf(cnt).x = vb_reader.ReadSingle
+                    tbuf(cnt).y = vb_reader.ReadSingle
+                    tbuf(cnt).z = vb_reader.ReadSingle
                     If i = 21 Then
                         'Stop
                     End If
-                    round_signed_to(tbuf(i).x, 4)
-                    round_signed_to(tbuf(i).y, 4)
-                    round_signed_to(tbuf(i).z, 4)
+                    round_signed_to(tbuf(cnt).x, 4)
+                    round_signed_to(tbuf(cnt).y, 4)
+                    round_signed_to(tbuf(cnt).z, 4)
 
 
                     If realNormals Then
-                        tbuf(i).nx = vb_reader.ReadSingle
-                        tbuf(i).ny = vb_reader.ReadSingle
-                        tbuf(i).nz = vb_reader.ReadSingle
+                        tbuf(cnt).nx = vb_reader.ReadSingle
+                        tbuf(cnt).ny = vb_reader.ReadSingle
+                        tbuf(cnt).nz = vb_reader.ReadSingle
                     Else
-                        tbuf(i).n = vb_reader.ReadUInt32
+                        tbuf(cnt).n = vb_reader.ReadUInt32
 
                     End If
-                    tbuf(i).u = vb_reader.ReadSingle
-                    tbuf(i).v = vb_reader.ReadSingle
+                    tbuf(cnt).u = vb_reader.ReadSingle
+                    tbuf(cnt).v = vb_reader.ReadSingle
                     If vh.header_text = "BPVTxyznuviiiww" Then
                         _group(k).has_color = 1
-                        tbuf(i).index_1 = vb_reader.ReadByte()
-                        tbuf(i).index_2 = vb_reader.ReadByte()
-                        tbuf(i).index_3 = vb_reader.ReadByte()
-                        tbuf(i).index_4 = vb_reader.ReadByte()
-                        tbuf(i).weight_1 = vb_reader.ReadByte()
-                        tbuf(i).weight_2 = vb_reader.ReadByte()
-                        tbuf(i).weight_3 = vb_reader.ReadByte()
-                        tbuf(i).weight_4 = vb_reader.ReadByte()
+                        tbuf(cnt).index_1 = vb_reader.ReadByte()
+                        tbuf(cnt).index_2 = vb_reader.ReadByte()
+                        tbuf(cnt).index_3 = vb_reader.ReadByte()
+                        tbuf(cnt).index_4 = vb_reader.ReadByte()
+                        tbuf(cnt).weight_1 = vb_reader.ReadByte()
+                        tbuf(cnt).weight_2 = vb_reader.ReadByte()
+                        tbuf(cnt).weight_3 = vb_reader.ReadByte()
+                        tbuf(cnt).weight_4 = vb_reader.ReadByte()
                         'no tangent and bitangent on BPVTxyznuviiiww type vertex
                     Else
 
                         If stride = 37 Or stride = 40 Then
                             _group(k).has_color = 1
-                            tbuf(i).index_1 = vb_reader.ReadByte()
-                            tbuf(i).index_2 = vb_reader.ReadByte()
-                            tbuf(i).index_3 = vb_reader.ReadByte()
-                            tbuf(i).index_4 = vb_reader.ReadByte()
-                            tbuf(i).weight_1 = vb_reader.ReadByte()
-                            tbuf(i).weight_2 = vb_reader.ReadByte()
-                            tbuf(i).weight_3 = vb_reader.ReadByte()
-                            tbuf(i).weight_4 = vb_reader.ReadByte()
-                            tbuf(i).t = vb_reader.ReadUInt32
-                            tbuf(i).bn = vb_reader.ReadUInt32
+                            tbuf(cnt).index_1 = vb_reader.ReadByte()
+                            tbuf(cnt).index_2 = vb_reader.ReadByte()
+                            tbuf(cnt).index_3 = vb_reader.ReadByte()
+                            tbuf(cnt).index_4 = vb_reader.ReadByte()
+                            tbuf(cnt).weight_1 = vb_reader.ReadByte()
+                            tbuf(cnt).weight_2 = vb_reader.ReadByte()
+                            tbuf(cnt).weight_3 = vb_reader.ReadByte()
+                            tbuf(cnt).weight_4 = vb_reader.ReadByte()
+                            tbuf(cnt).t = vb_reader.ReadUInt32
+                            tbuf(cnt).bn = vb_reader.ReadUInt32
                         Else
                             If Not realNormals And Not stride = 24 Then
                                 'these dont exist in XYZNUV format vertex
-                                tbuf(i).t = vb_reader.ReadUInt32
-                                tbuf(i).bn = vb_reader.ReadUInt32
+                                tbuf(cnt).t = vb_reader.ReadUInt32
+                                tbuf(cnt).bn = vb_reader.ReadUInt32
                             End If
                         End If
                     End If
                     _group(k).vertices(cnt) = New vertice_
-                    _group(k).vertices(cnt).x = tbuf(i).x
-                    _group(k).vertices(cnt).y = tbuf(i).y
-                    _group(k).vertices(cnt).z = tbuf(i).z
+                    _group(k).vertices(cnt).x = tbuf(cnt).x
+                    _group(k).vertices(cnt).y = tbuf(cnt).y
+                    _group(k).vertices(cnt).z = tbuf(cnt).z
                     If realNormals Then
-                        _group(k).vertices(cnt).nx = tbuf(i).nx
-                        _group(k).vertices(cnt).ny = tbuf(i).ny
-                        _group(k).vertices(cnt).nz = tbuf(i).nz
+                        _group(k).vertices(cnt).nx = tbuf(cnt).nx
+                        _group(k).vertices(cnt).ny = tbuf(cnt).ny
+                        _group(k).vertices(cnt).nz = tbuf(cnt).nz
                     Else
-                        _group(k).vertices(cnt).n = tbuf(i).n
+                        _group(k).vertices(cnt).n = tbuf(cnt).n
                         Dim v3 As vect3
                         If BPVT_mode Then
-                            v3 = unpackNormal_8_8_8(tbuf(i).n)   ' unpack normals
+                            v3 = unpackNormal_8_8_8(tbuf(cnt).n)   ' unpack normals
                         Else
-                            v3 = unpackNormal(tbuf(i).n)   ' unpack normals
+                            v3 = unpackNormal(tbuf(cnt).n)   ' unpack normals
                         End If
                         _group(k).vertices(cnt).nx = v3.x
                         _group(k).vertices(cnt).ny = v3.y
@@ -1119,34 +1130,34 @@ next_m:
                     End If
 
 
-                    _group(k).vertices(cnt).u = tbuf(i).u
-                    _group(k).vertices(cnt).v = tbuf(i).v
+                    _group(k).vertices(cnt).u = tbuf(cnt).u
+                    _group(k).vertices(cnt).v = tbuf(cnt).v
                     round_signed_to(_group(k).vertices(cnt).u, 4)
                     round_signed_to(_group(k).vertices(cnt).v, 4)
 
-                    _group(k).vertices(cnt).r = CSng(tbuf(i).index_1 / 255)
-                    _group(k).vertices(cnt).g = CSng(tbuf(i).index_2 / 255)
-                    _group(k).vertices(cnt).b = CSng(tbuf(i).index_3 / 255)
-                    _group(k).vertices(cnt).a = CSng(tbuf(i).index_4 / 255)
+                    _group(k).vertices(cnt).r = CSng(tbuf(cnt).index_1 / 255)
+                    _group(k).vertices(cnt).g = CSng(tbuf(cnt).index_2 / 255)
+                    _group(k).vertices(cnt).b = CSng(tbuf(cnt).index_3 / 255)
+                    _group(k).vertices(cnt).a = CSng(tbuf(cnt).index_4 / 255)
 
-                    _group(k).vertices(cnt).ir = CSng(tbuf(i).weight_1 / 255)
-                    _group(k).vertices(cnt).ig = CSng(tbuf(i).weight_2 / 255)
-                    _group(k).vertices(cnt).ib = CSng(tbuf(i).weight_3 / 255)
-                    _group(k).vertices(cnt).ia = CSng(tbuf(i).weight_4 / 255)
+                    _group(k).vertices(cnt).ir = CSng(tbuf(cnt).weight_1 / 255)
+                    _group(k).vertices(cnt).ig = CSng(tbuf(cnt).weight_2 / 255)
+                    _group(k).vertices(cnt).ib = CSng(tbuf(cnt).weight_3 / 255)
+                    _group(k).vertices(cnt).ia = CSng(tbuf(cnt).weight_4 / 255)
 
-                    _group(k).vertices(cnt).index_1 = tbuf(i).index_1
-                    _group(k).vertices(cnt).index_2 = tbuf(i).index_2
-                    _group(k).vertices(cnt).index_3 = tbuf(i).index_3
-                    _group(k).vertices(cnt).index_4 = tbuf(i).index_4
+                    _group(k).vertices(cnt).index_1 = tbuf(cnt).index_1
+                    _group(k).vertices(cnt).index_2 = tbuf(cnt).index_2
+                    _group(k).vertices(cnt).index_3 = tbuf(cnt).index_3
+                    _group(k).vertices(cnt).index_4 = tbuf(cnt).index_4
 
-                    _group(k).vertices(cnt).weight_1 = tbuf(i).weight_1
-                    _group(k).vertices(cnt).weight_2 = tbuf(i).weight_2
-                    _group(k).vertices(cnt).weight_3 = tbuf(i).weight_3
-                    _group(k).vertices(cnt).weight_4 = tbuf(i).weight_4
+                    _group(k).vertices(cnt).weight_1 = tbuf(cnt).weight_1
+                    _group(k).vertices(cnt).weight_2 = tbuf(cnt).weight_2
+                    _group(k).vertices(cnt).weight_3 = tbuf(cnt).weight_3
+                    _group(k).vertices(cnt).weight_4 = tbuf(cnt).weight_4
 
                     If Not realNormals Then
-                        _group(k).vertices(cnt).t = tbuf(i).t
-                        _group(k).vertices(cnt).bn = tbuf(i).bn
+                        _group(k).vertices(cnt).t = tbuf(cnt).t
+                        _group(k).vertices(cnt).bn = tbuf(cnt).bn
                     End If
                     If has_uv2 Then
                         _group(k).vertices(cnt).u2 = uv2_data(i).u
@@ -1306,15 +1317,20 @@ next_m:
                 _group(jj).component_visible = True
 
                 Dim tn = _group(jj).name.Split(":")
+                If PRIMITIVES_MODE Then
+                    _group(jj).identifier = Path.GetFileNameWithoutExtension(ordered_names(sg - sub_groups).vert_name)
+                End If
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  label jj=" & jj.ToString & " primmode=" & PRIMITIVES_MODE.ToString & " vert=[" & ordered_names(sg - sub_groups).vert_name & "] identifier=[" & _group(jj).identifier & "]" & vbCrLf)
                 frmComponentView.add_to_group_list(jj, _group(jj).identifier)
 
                 _object(jj).ID = jj
                 cnt = pGroups(jj - object_start).nPrimitives_
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "jj=" & jj.ToString & " object_start=" & object_start.ToString & " groups=" & pGroups.Length.ToString & " cnt=" & cnt.ToString & " name=" & _group(jj).name & vbCrLf)
                 'redim indices size
                 ReDim Preserve _group(jj).indices(cnt)
                 ' get indices offset
                 ib_reader.BaseStream.Seek(pGroups(jj - object_start).startIndex_ * ind_scale + 72, SeekOrigin.Begin)
-                ReDim Preserve _object(jj).tris(cnt + 3)
+                ReDim Preserve _object(jj).tris(cnt)
                 _object(jj).count = cnt
                 _object(jj).old_count = cnt
 
@@ -1525,6 +1541,7 @@ next_m:
                 End If
                 Application.DoEvents()
                 make_lists(jj)
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  made list jj=" & jj.ToString & " list=" & _object(jj).main_display_list.ToString & " tris=" & _object(jj).count.ToString & " v1=(" & _object(jj).tris(1).v1.x.ToString & "," & _object(jj).tris(1).v1.y.ToString & "," & _object(jj).tris(1).v1.z.ToString & ") visible=" & _object(jj).visible.ToString & " comp=" & _group(jj).component_visible.ToString & vbCrLf)
 
                 frmMain.update_log("Display list created " + jj.ToString)
 
@@ -1817,16 +1834,24 @@ all_done:
         Return cnt
     End Function
 
+    Public Function openVisualDirect(ByVal visual_path As String) As Boolean
+        If Not File.Exists(visual_path) Then
+            MsgBox("Visual file not found: " & vbCrLf & visual_path, MsgBoxStyle.Critical, "Can't find file")
+            Return False
+        End If
+        Return openXml_stream(New MemoryStream(File.ReadAllBytes(visual_path)), visual_path)
+    End Function
+
     Public Function openVisual(ByVal filename As String) As Boolean
         Try
             Dim mstream As MemoryStream = New MemoryStream
             Dim buf() As Byte
 
             ' Check if the file exists on the hard drive if we are allowed to (LOADING_FBX is False)
-            If File.Exists(My.Settings.res_mods_path + "\" + filename) And Not LOADING_FBX Then
-                buf = File.ReadAllBytes(My.Settings.res_mods_path + "\" + filename)
+            If File.Exists(Path.Combine(My.Settings.res_mods_path, filename)) And Not LOADING_FBX Then
+                buf = File.ReadAllBytes(Path.Combine(My.Settings.res_mods_path, filename))
                 mstream = New MemoryStream(buf)
-                If openXml_stream(mstream, My.Settings.res_mods_path + "\" + filename) Then
+                If openXml_stream(mstream, Path.Combine(My.Settings.res_mods_path, filename)) Then
                     GoTo process
                 End If
             Else
@@ -1837,7 +1862,7 @@ all_done:
                         Dim ent As ZipEntry = zipf(filename.Replace("/", "\"))
                         If ent IsNot Nothing Then
                             ent.Extract(mstream)
-                            If openXml_stream(mstream, My.Settings.res_mods_path + "\" + filename) Then
+                            If openXml_stream(mstream, Path.Combine(My.Settings.res_mods_path, filename)) Then
                                 GoTo process
                             End If
                         End If
@@ -1853,7 +1878,7 @@ all_done:
                 End If
 
                 ' Open the .model file using openXml_stream
-                If Not openXml_stream(mstream, My.Settings.res_mods_path + "\" + filename) Then
+                If Not openXml_stream(mstream, Path.Combine(My.Settings.res_mods_path, filename)) Then
                     Return False
                 End If
             End If
@@ -1916,9 +1941,9 @@ process:
 jump_over:
 
             ' Attempt to load the .visual_processed file, checking disk first if allowed
-            If File.Exists(My.Settings.res_mods_path + "\" + filename) And Not LOADING_FBX Then
+            If File.Exists(Path.Combine(My.Settings.res_mods_path, filename)) And Not LOADING_FBX Then
                 ' Initialize buf2 with the contents of the .visual_processed file
-                Dim buf2() As Byte = File.ReadAllBytes(My.Settings.res_mods_path + "\" + filename)
+                Dim buf2() As Byte = File.ReadAllBytes(Path.Combine(My.Settings.res_mods_path, filename))
                 mstream = New MemoryStream(buf2)
             Else
                 ' Otherwise, check shared packages
@@ -1933,7 +1958,7 @@ jump_over:
             End If
 
             ' Open the .visual_processed file
-            Return openXml_stream(mstream, My.Settings.res_mods_path + "\" + filename)
+            Return openXml_stream(mstream, Path.Combine(My.Settings.res_mods_path, filename))
 
         Catch ex As Exception
             MsgBox("Error: " & vbCrLf & ex.Message, MsgBoxStyle.Critical, "An error occurred")
@@ -2176,6 +2201,7 @@ jump_over:
         End If
 
         store_matrix(id)
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  matrix id=" & id.ToString & " tables=" & String.Join(",", (From tb As DataTable In xmldataset.Tables Select tb.TableName).ToArray) & " m0=" & _object(id).matrix(0).ToString & " m12=" & _object(id).matrix(12).ToString & " m15=" & _object(id).matrix(15).ToString & vbCrLf)
 
         _group(id).blend_only = False
         _group(id).multi_textured = False

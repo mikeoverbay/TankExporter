@@ -469,6 +469,7 @@ remove_more:
 
         Catch ex As Exception
             ' Handle exceptions accordingly, log or show message
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "tank_exporter_xml_error.txt"), PackedFileName_in & vbCrLf & ex.ToString())
             MsgBox("Error during XML stream processing: " & ex.Message)
             Return False
         End Try

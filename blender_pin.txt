@@ -1,0 +1,4 @@
+Blender pinned version: 4.2.1 LTS
+Installed test copy: C:\Program Files\Blender Foundation\Blender 4.2\blender.exe
+Source: Blender Foundation official pre-built Windows installer (not built from source)
+Purpose: FBX import/export round-trip testing for Tank Exporter. Change only together with the import/export scripts.

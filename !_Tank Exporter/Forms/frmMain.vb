@@ -2812,6 +2812,16 @@ loaded_jump:
         End If
 
         Dim has_glass As Boolean = False
+        Static render_logged As Boolean = False
+        If Not render_logged Then
+            render_logged = True
+            Dim rlog As New StringBuilder
+            rlog.AppendLine("render object_count=" & object_count.ToString & " glErr=" & Gl.glGetError().ToString)
+            For rj = 1 To object_count
+                rlog.AppendLine("  jj=" & rj.ToString & " list=" & _object(rj).main_display_list.ToString & " isList=" & Gl.glIsList(_object(rj).main_display_list).ToString & " visible=" & _object(rj).visible.ToString & " comp=" & _group(rj).component_visible.ToString & " tris=" & _object(rj).count.ToString & " glErr=" & Gl.glGetError().ToString)
+            Next
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "render_debug.txt"), rlog.ToString())
+        End If
         For jj = 1 To object_count
             '=====================================
             'affects each model
@@ -8117,7 +8127,11 @@ fuckit:
 
 
     Private Sub m_edit_visual_Click(sender As Object, e As EventArgs) Handles m_edit_visual.Click
-        frmEditVisual.Show()
+        If PRIMITIVES_MODE Then
+            frmEditVisual.show_primitive_xml()
+        Else
+            frmEditVisual.Show()
+        End If
     End Sub
 
     Private Sub m_write_primitive_Click(sender As Object, e As EventArgs) Handles m_write_primitive.Click
@@ -8423,8 +8437,13 @@ fuckit:
             Return
         End If
         File.WriteAllText(Temp_Storage + "\primitive_file_load_path.txt", Path.GetDirectoryName(OpenFileDialog1.FileName))
+        load_primitive_file(OpenFileDialog1.FileName)
+    End Sub
 
-        file_name = OpenFileDialog1.FileName.Replace("primitives_processed", "model")
+    Public Sub load_primitive_file(ByVal selected As String)
+        selected_primitive_path = selected
+
+        file_name = selected.Replace("primitives_processed", "model")
         file_name = file_name.Replace("/", "\")
         file_name = file_name.Replace(My.Settings.res_mods_path + "\", "")
         remove_loaded_fbx()
@@ -9803,8 +9822,22 @@ outta_here:
 
     Private Sub frmMain_Shown(sender As Object, e As EventArgs) Handles Me.Shown
         draw_scene()
+        check_blender_install()
+        Dim args = Environment.GetCommandLineArgs()
+        Dim arg_index = Array.IndexOf(args, "--load-primitive")
+        If arg_index >= 0 AndAlso arg_index + 1 < args.Length Then
+            load_primitive_file(args(arg_index + 1))
+        End If
+    End Sub
 
-
+    Private Sub check_blender_install()
+        If FindBlender() IsNot Nothing OrElse My.Settings.blender_opt_out Then Return
+        Using dlg As New frmBlenderSetup()
+            If dlg.ShowDialog(Me) = DialogResult.OK Then
+                My.Settings.blender_opt_out = True
+                My.Settings.Save()
+            End If
+        End Using
     End Sub
 
     Public Sub SetupDataGridView()
