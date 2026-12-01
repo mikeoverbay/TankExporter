@@ -1467,6 +1467,23 @@ save_it:
         Gl.glBindTexture(Gl.GL_TEXTURE_2D, 0)
         Return img
     End Function
+    Public Sub load_tiled_textures(ByVal id As Integer)
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "visual_decoded.xml"), TheXML_String)
+        Dim names() As String = {_group(id).albedoHeightTile0, _group(id).albedoHeightTile1, _group(id).albedoHeightTile2}
+        ReDim _group(id).tile_id(2)
+        For t = 0 To 2
+            _group(id).tile_id(t) = 0
+            If String.IsNullOrEmpty(names(t)) Then Continue For
+            Dim hd As String = names(t).Replace(".dds", "_hd.dds")
+            _group(id).tile_id(t) = get_DDS_search_option(hd)
+            If _group(id).tile_id(t) = 0 Then
+                Dim plain As String = names(t)
+                _group(id).tile_id(t) = get_DDS_search_option(plain)
+            End If
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "tile_textures.txt"), "group " & id.ToString & " tile" & t.ToString & " " & names(t) & " -> id " & _group(id).tile_id(t).ToString & vbCrLf)
+        Next
+    End Sub
+
     Public Function get_DDS_search_option(ByRef p As String) As Integer
         'loads DDS.. Asked to find it if it does not exist in res_mods
         p = p.Replace("/", "\")
@@ -1475,6 +1492,7 @@ save_it:
             'If MsgBox(Path.GetFileName(p) + vbCrLf + " was not found in res_mods" + vbCrLf + _
             '        "Would you like me to extract it from the PKG files?", MsgBoxStyle.YesNo, "File Not Found...") = MsgBoxResult.Yes Then
             If Not find_and_extract_file_in_pkgs(p) Then
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "texture_miss.txt"), "MISS " + p + vbCrLf)
                 Return 0
             Else
                 Return load_dds_file_Clamp(My.Settings.res_mods_path + "\" + p)
@@ -1532,6 +1550,14 @@ save_it:
                 Next
             End Using
         Next
+        Using particles As New ZipFile(Path.GetDirectoryName(shared_pkg_search_list(0)) + "\particles.pkg")
+            For Each entry In particles
+                If Not entry.IsDirectory AndAlso entry.FileName.ToLower.Replace("\", "/") = ss Then
+                    entry.Extract(My.Settings.res_mods_path + "\", ExtractExistingFileAction.DoNotOverwrite)
+                    Return True
+                End If
+            Next
+        End Using
         Return False
     End Function
     Public Function find_tank_and_return_entry_in_pkgs(ByVal p As String) As ZipEntry

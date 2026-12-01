@@ -2479,7 +2479,7 @@ loaded_jump:
         Gl.glActiveTexture(Gl.GL_TEXTURE0 + 4)
         Gl.glBindTexture(Gl.GL_TEXTURE_2D, terrain_noise_id)
 
-        Gl.glCallList(terrain_modelId)
+        If Not PRIMITIVES_MODE Then Gl.glCallList(terrain_modelId)
         Gl.glBindTexture(Gl.GL_TEXTURE_2D, 0)
         'Gl.glDisable(Gl.GL_TEXTURE_2D)
 
@@ -8459,7 +8459,14 @@ fuckit:
         ReDim GBMT_index_texture_list(0)
         ReDim MAO_index_texture_list(0)
 
-        If Not build_primitive_data(False) Then
+        Dim build_ok As Boolean = False
+        Try
+            build_ok = build_primitive_data(False)
+        Catch ex As Exception
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "primitive_crash.txt"), ex.ToString())
+            Throw
+        End Try
+        If Not build_ok Then
             MsgBox("Primitive failed to open!", MsgBoxStyle.Exclamation, "Load Error!")
             PRIMITIVES_MODE = False
             MODEL_LOADED = False
@@ -8468,6 +8475,7 @@ fuckit:
             Return
         End If
         MODEL_LOADED = True
+        grid_cb.CheckState = CheckState.Unchecked
         TANK_NAME = Path.GetFileName(file_name)
         Me.Text = TANK_NAME
         m_hide_show_components.Enabled = True

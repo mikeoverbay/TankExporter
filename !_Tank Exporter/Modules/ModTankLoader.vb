@@ -295,6 +295,8 @@ Module ModTankLoader
     Public Structure _grps
         Public albedoHeightTile0 As String
         Public albedoHeightTile1 As String
+        Public albedoHeightTile2 As String
+        Public tile_id() As Integer
         Public alphaRef As Integer
         Public alphaTest As Integer
         Public AM_atlas As Integer
@@ -681,7 +683,7 @@ Module ModTankLoader
                 section_sizes(i) = b_reader.ReadUInt32
                 section_locations(i) = location
                 location += section_sizes(i)
-                location += location Mod 4
+                location += (4 - location Mod 4) Mod 4
                 'read 16 bytes of unused junk
                 dummy = b_reader.ReadUInt32
                 dummy = b_reader.ReadUInt32
@@ -694,6 +696,7 @@ Module ModTankLoader
                     na = na & b_reader.ReadChar
                 Next
                 section_names(xmlget_mode).names(i) = na.Trim
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "section_debug.txt"), i.ToString & " " & na.Trim & " size=" & section_sizes(i).ToString & " loc=" & section_locations(i).ToString & vbCrLf)
 
                 Dim l = na.Length Mod 4 'read off pad characters
                 If l > 0 Then
@@ -1034,7 +1037,7 @@ next_m:
                 Dim pos As UInt32
 
                 Try
-                    pos = pGroups(k - object_start).nVertices_ - 1
+                    pos = CUInt(Math.Max(CLng(pGroups(k - object_start).nVertices_) - 1, 0))
                     _group(k).startVertex_ = pGroups(k - object_start).startVertex_
                     _group(k).startIndex_ = pGroups(k - object_start).startIndex_
                     _group(k).nVertices_ = pGroups(k - object_start).nVertices_
@@ -1045,9 +1048,13 @@ next_m:
                 End Try
 
 
-                ReDim _group(k).vertices(pos + 1)
+                Dim vert_total As Integer = Math.Max(pos, CInt(vh.nVertice_count) - 1)
+                vert_total = Math.Max(0, Math.Min(vert_total, CInt((vr.Length - 136) \ stride) - 1))
+                ReDim _group(k).vertices(vert_total + 1)
                 Dim color_runner As Integer = 0
-                For cnt = 0 To pos
+                If tbuf.Length <= vert_total Then ReDim tbuf(vert_total)
+                vr.Position = If(BPVT_mode, 136, 68)
+                For cnt = 0 To vert_total
                     Try
                         tbuf(cnt) = New vertice_
 
@@ -1160,8 +1167,8 @@ next_m:
                         _group(k).vertices(cnt).bn = tbuf(cnt).bn
                     End If
                     If has_uv2 Then
-                        _group(k).vertices(cnt).u2 = uv2_data(i).u
-                        _group(k).vertices(cnt).v2 = uv2_data(i).v
+                        _group(k).vertices(cnt).u2 = uv2_data(cnt).u
+                        _group(k).vertices(cnt).v2 = uv2_data(cnt).v
                         round_signed_to(_group(k).vertices(cnt).u2, 4)
                         round_signed_to(_group(k).vertices(cnt).v2, 4)
 
@@ -1216,6 +1223,7 @@ next_m:
                     narray = ordered_names(sg - sub_groups).vert_name.Split(".")
                 End If
                 build_textures(jj) ' make a new texture and find out if this texture as been used... if so, existing texture will be pointed at
+                If PRIMITIVES_MODE Then load_tiled_textures(jj)
 
                 log_text.Append("loaded Model:" + "ID:" + object_count.ToString + ":" + file_name + vbCrLf)
                 part_index += 1
@@ -2249,6 +2257,13 @@ jump_over:
 
     End Sub
     Public Function get_texturesNames_and_State(id As Integer, loop_count As Integer, part_index As Integer)
+        If PRIMITIVES_MODE Then
+            Dim groups = TheXML_String.Split(New String() {"<primitiveGroup>"}, StringSplitOptions.None)
+            If loop_count >= 1 AndAlso loop_count < groups.Length Then
+                Return get_textures_and_names(id, groups(loop_count))
+            End If
+            Return False
+        End If
         Dim delim As String() = New String(0) {_group(id).table_entry_name}
         Dim sp1 = TheXML_String.Split(delim, StringSplitOptions.None)
 
@@ -2392,6 +2407,12 @@ jump_over:
             Dim newS As String = ""
             newS = Mid(thestring, tex1_pos, tex1_Epos - tex1_pos).Replace("/", "\")
             _group(id).albedoHeightTile1 = newS
+        End If
+        diff_pos = InStr(primStart, thestring, "albedoHeightTile2")
+        If diff_pos > 0 Then
+            Dim tex2_pos = InStr(diff_pos, thestring, "<Texture>") + "<Texture>".Length
+            Dim tex2_Epos = InStr(tex2_pos, thestring, "</Texture>")
+            _group(id).albedoHeightTile2 = Mid(thestring, tex2_pos, tex2_Epos - tex2_pos).Replace("/", "\")
         End If
         diff_pos = InStr(primStart, thestring, "normalGlossSpecTile1")
         If diff_pos > 0 Then
