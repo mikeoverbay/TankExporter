@@ -291,6 +291,14 @@ Module ModTankLoader
             Return
         End Sub
     End Class
+    ' Plain stand-in for Skill.FbxSDK.FbxVector4. The tank structures below must not
+    ' use FbxSDK types: FbxSDK.dll is x86-only and cannot load in a 64-bit process.
+    Public Structure dvec4
+        Public X As Double
+        Public Y As Double
+        Public Z As Double
+        Public W As Double
+    End Structure
     Public _group() As _grps
     Public Structure _grps
         Public albedoHeightTile0 As String
@@ -333,7 +341,7 @@ Module ModTankLoader
         Public colorTex As String
         Public comp As comp_
         Public component_visible As Boolean
-        Public cPoints() As FbxVector4
+        Public cPoints() As dvec4
         Public detail_Id As Integer
         Public detail_name As String
         Public detail_power As Single
@@ -395,8 +403,8 @@ Module ModTankLoader
         Public nVertices_ As UInt32
         Public rendered As Boolean
         Public reverse_winding As Boolean
-        Public rotation As Skill.FbxSDK.FbxVector4
-        Public scale As Skill.FbxSDK.FbxVector4
+        Public rotation As dvec4
+        Public scale As dvec4
         Public shadowMapID As Integer
         Public skinned As Boolean
         Public Spec_in_res_mods As Boolean
@@ -411,7 +419,7 @@ Module ModTankLoader
         Public tank_shift As vect3
         Public texture_count As Integer
         Public texture_id As Integer
-        Public translation As Skill.FbxSDK.FbxVector4
+        Public translation As dvec4
         Public use_normapMap As Integer
         Public use_uv2 As Integer
         Public vertColor() As Vector4

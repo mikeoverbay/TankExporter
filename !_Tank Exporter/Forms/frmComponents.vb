@@ -4,7 +4,7 @@ Public Class frmComponents
     Private Const SC_CLOSE As Integer = &HF060
     Private userClickedCloseButton As Boolean = False
     Protected Overrides Sub WndProc(ByRef m As Message)
-        If m.Msg = WM_SYSCOMMAND AndAlso m.WParam.ToInt32() = SC_CLOSE Then
+        If m.Msg = WM_SYSCOMMAND AndAlso (m.WParam.ToInt64() And &HFFF0) = SC_CLOSE Then
             ' User clicked the 'X' button
             userClickedCloseButton = True
         End If

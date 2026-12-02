@@ -11,8 +11,9 @@ Module modGlobals
     End Function
 
     ' Declare the function for loading texture from memory
+    ' dataSize is size_t in TextureLoader.cpp: UIntPtr is 32 bits in x86 and 64 bits in x64.
     <DllImport("TextureLoader.dll", CallingConvention:=CallingConvention.Cdecl)>
-    Public Function LoadTextureFromMemory(ByVal data As IntPtr, ByVal dataSize As UInteger) As UInteger
+    Public Function LoadTextureFromMemory(ByVal data As IntPtr, ByVal dataSize As UIntPtr) As UInteger
     End Function
 
     <DllImport("TextureLoader.dll", CallingConvention:=CallingConvention.Cdecl, CharSet:=CharSet.Ansi)>

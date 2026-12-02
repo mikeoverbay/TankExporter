@@ -19,6 +19,26 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 
 [Join The Forums](https://tnmshouse.com)
 
+## Version 171
+**Tank Exporter is now 64-bit.**
+- No more 32-bit memory limit. Same OpenGL renderer as before.
+- The 32-bit-only libraries were replaced with 64-bit ones (DevIL is now 1.8.0). The old Autodesk FBX SDK is no longer used.
+- Needs 64-bit Windows and the Microsoft Visual C++ 2015-2022 Redistributable (x64).
+
+**FBX import and export go through Blender.**
+- Install Blender 4.2. Tank Exporter checks for it on first run.
+- Export 2014 FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
+- Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first (link above).
+
+**Tank list comes from the game files.**
+- No more WoT API calls, so the region picker and the API reload button are gone.
+- Pillboxes, spawned units, observers, dummies and tanks without models are left out of the list.
+
+**Fixes**
+- Loading .primitives_processed files directly works again, with textures (buildings too).
+- Fixed face winding and normal flips on FBX round trips.
+- Fixed the black view after Hide Right Plane.
+
 ## version 145
 Fixed loading primtives directly. Shaders are broken for atlas textureing. Thanks WG for changing everything again.
 Addded a decal viewer for working with making a decal layout for the terrian.

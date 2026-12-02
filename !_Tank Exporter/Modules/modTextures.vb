@@ -1799,7 +1799,7 @@ skip_hd:
         Dim ptr As IntPtr = gch.AddrOfPinnedObject()
 
         ' Call the function with pointer and length
-        Dim textureID As Integer = LoadTextureFromMemory(ptr, buffer.Length)
+        Dim textureID As Integer = LoadTextureFromMemory(ptr, New UIntPtr(CUInt(buffer.Length)))
 
         ' Free the pinned handle
         gch.Free()
@@ -1819,7 +1819,7 @@ skip_hd:
         Dim ptr As IntPtr = gch.AddrOfPinnedObject()
 
         ' Call the function with pointer and length
-        Dim textureID As Integer = LoadTextureFromMemory(ptr, buffer.Length)
+        Dim textureID As Integer = LoadTextureFromMemory(ptr, New UIntPtr(CUInt(buffer.Length)))
 
         ' Check if the texture was loaded successfully
         If textureID = 0 Then
@@ -2141,7 +2141,7 @@ skip_hd:
         Dim ptr As IntPtr = gch.AddrOfPinnedObject()
 
         ' Call the function with pointer and length
-        Dim textureID As Integer = LoadTextureFromMemory(ptr, buffer.Length)
+        Dim textureID As Integer = LoadTextureFromMemory(ptr, New UIntPtr(CUInt(buffer.Length)))
 
         ' Free the pinned handle
         gch.Free()
