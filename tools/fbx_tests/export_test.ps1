@@ -17,12 +17,13 @@ public static class W2 {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 }
 "@
-$dir = Join-Path $Out $Tank
+# -Tank is a tank tag (A38_T92) or the path of a .primitives_processed file (building, single part).
+$dir = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Tank))
 New-Item -ItemType Directory -Force $dir | Out-Null
 $done = Join-Path $dir "export_test_done.txt"
 Remove-Item $done -ErrorAction SilentlyContinue
 
-$p = Start-Process -FilePath $Exe -ArgumentList "--export-test $Tank `"$dir`"" -PassThru
+$p = Start-Process -FilePath $Exe -ArgumentList "--export-test `"$Tank`" `"$dir`"" -PassThru
 $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($sw.Elapsed.TotalSeconds -lt $WaitSeconds -and -not $p.HasExited -and -not (Test-Path $done)) { Start-Sleep -Seconds 2 }
 "elapsed: $([int]$sw.Elapsed.TotalSeconds)s exited: $($p.HasExited)"

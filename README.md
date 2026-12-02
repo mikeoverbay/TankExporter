@@ -30,6 +30,13 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 - Export 2014 FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
 - Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first (link above).
 
+**New exports for 3D printing (Export/Extract menu).**
+- Export OBJ: the whole tank with materials and textures, same orientation as the FBX.
+- Export STL: the whole tank, assembled, in millimetres at the scale you choose (for example 1:35).
+- Export 3MF: every part as its own object, laid out side by side on the print bed, at the scale you choose.
+- All four exports (FBX, OBJ, STL, 3MF) also work for a loaded .primitives_processed file, such as a building.
+- Game models are not made for printing (open edges, thin track links). Let your slicer repair them.
+
 **Tank list comes from the game files.**
 - No more WoT API calls, so the region picker and the API reload button are gone.
 - Pillboxes, spawned units, observers, dummies and tanks without models are left out of the list.

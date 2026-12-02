@@ -660,6 +660,17 @@ Module mod_Exporter
         Return found
     End Function
 
+    ' True when a Debug build was started by the automated tests (tools\fbx_tests). Those runs skip
+    ' questions that would otherwise sit on screen waiting for a click (the one-time decal question,
+    ' "Extract to res_mods?" which they answer No). Always False in a Release build.
+    Public Function test_switch_present() As Boolean
+#If DEBUG Then
+        Return Environment.GetCommandLineArgs().Any(Function(a) a = "--import-fbx" OrElse a = "--export-test" OrElse a = "--import-primitives-fbx")
+#Else
+        Return False
+#End If
+    End Function
+
     ' Diagnostics read by the automated tests in tools\fbx_tests. Debug builds only: a Release build
     ' writes nothing to the user's Temp folder.
     Public Sub test_log(path As String, text As String)

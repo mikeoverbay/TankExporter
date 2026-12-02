@@ -897,7 +897,7 @@ done:
         '===================================================================================
 
         TERRAIN_DECALS = My.Settings.stop_loading_decals
-        If Not My.Settings.stop_Loading_set Then
+        If Not My.Settings.stop_Loading_set AndAlso Not test_switch_present() Then
             If Not TERRAIN_DECALS Then
                 show_decal_load_form()
                 My.Settings.stop_Loading_set = True
@@ -8437,6 +8437,9 @@ fuckit:
 
     Public Sub load_primitive_file(ByVal selected As String)
         selected_primitive_path = selected
+        ' The exports take the model name from the dialog's file name; set it here too, for files
+        ' opened from the command line or from Explorer.
+        OpenFileDialog1.FileName = selected
 
         file_name = selected.Replace("primitives_processed", "model")
         file_name = file_name.Replace("/", "\")
@@ -9759,7 +9762,11 @@ outta_here:
     End Sub
 
     Private Sub m_export_to_obj_Click(sender As Object, e As EventArgs) Handles m_export_to_obj.Click
-        'make_glTF()
+        export_blender_gui("obj")   ' Blender writes the OBJ (modBlenderBridge)
+    End Sub
+
+    Private Sub m_export_3mf_Click(sender As Object, e As EventArgs) Handles m_export_3mf.Click
+        export_blender_gui("3mf")   ' every part laid out on the print bed (modBlenderBridge)
     End Sub
 
 
@@ -9787,7 +9794,7 @@ outta_here:
     End Sub
 
     Private Sub m_export_STL_Click(sender As Object, e As EventArgs) Handles m_export_STL.Click
-        'ExportBinarySTL()
+        export_blender_gui("stl")   ' whole tank, millimetres at the chosen scale (modBlenderBridge)
     End Sub
 
     Private Sub m_import_2016_fbx_Click(sender As Object, e As EventArgs) Handles m_import_2016_fbx.Click
@@ -9887,6 +9894,18 @@ outta_here:
 #If DEBUG Then
     Private Sub run_export_test(tank As String, folder As String)
         export_test_running = True
+        If tank.EndsWith(".primitives_processed", StringComparison.OrdinalIgnoreCase) AndAlso IO.File.Exists(tank) Then
+            ' A primitive file (building, single part): load it and write FBX, OBJ, STL and 3MF.
+            load_primitive_file(tank)
+            If Not MODEL_LOADED Then Throw New Exception("The primitive did not load: " & tank)
+            Dim model = IO.Path.GetFileNameWithoutExtension(tank)
+            For Each fmt In {"fbx", "obj", "stl", "3mf"}
+                Dim p = IO.Path.Combine(folder, If(fmt = "fbx", "blender", fmt), model & "." & fmt)
+                IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(p))
+                export_blender_gui(fmt, p, 35.0)
+            Next
+            Return
+        End If
         Dim found As TreeNode = Nothing
         For Each tp As TabPage In TC1.TabPages
             For Each test_tv As TreeView In tp.Controls.OfType(Of TreeView)()
@@ -9914,6 +9933,13 @@ outta_here:
         My.Settings.fbx_path = blender_path
         export_fbx_textures(False, 0)
         export_fbx_with_blender(blender_path, FBX_Texture_path)
+
+        ' OBJ (textures from the FBX folder above), STL and 3MF at 1:35.
+        For Each fmt In {"obj", "stl", "3mf"}
+            Dim p = IO.Path.Combine(folder, fmt, tank & "." & fmt)
+            IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(p))
+            export_fbx_with_blender(p, FBX_Texture_path, fmt, 35.0)
+        Next
     End Sub
 #End If
 

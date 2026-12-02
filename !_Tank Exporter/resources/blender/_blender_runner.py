@@ -1,8 +1,18 @@
 """
-Tank Exporter: write an FBX through Blender's own FBX exporter.
+Tank Exporter: write the loaded tank as FBX, OBJ, STL or 3MF through Blender.
 
     blender --background --factory-startup --python _blender_runner.py -- \
-        --input <payload.json> --output <model.fbx>
+        --input <payload.json> --output <file> [--format fbx|obj|stl|3mf] [--scale N] [--bed MM]
+
+  fbx  Blender's FBX exporter (below). The default.
+  obj  Blender's OBJ exporter, same Y-up orientation as the FBX, with materials and textures.
+  stl  The whole tank assembled, for 3D printing: binary STL in millimetres at 1:N (--scale,
+       default 35), Z up, standing on Z = 0.
+  3mf  Every part as its own object, laid out in rows on the print bed (--bed row width in mm,
+       default 200), each standing on Z = 0, in millimetres at 1:N. Parts are named after the tank
+       part (Hull, Turret_01, Chassis track_L ...).
+For STL and 3MF each part's triangles are turned to face outward (game meshes are not closed, and
+the tank transforms include mirroring), so slicers see solid parts. Nothing is repaired or closed.
 
 The payload is written by modBlenderBridge.write_export_payload. It carries the data the old
 Aspose export (mod_Exporter.export_aspose_fbx) put in the file, already converted the same way:
@@ -37,6 +47,9 @@ def _parse_argv():
     p = argparse.ArgumentParser()
     p.add_argument('--input', required=True)
     p.add_argument('--output', required=True)
+    p.add_argument('--format', default='fbx', choices=('fbx', 'obj', 'stl', '3mf'))
+    p.add_argument('--scale', type=float, default=35.0, help='print scale 1:N (stl, 3mf)')
+    p.add_argument('--bed', type=float, default=200.0, help='3mf layout row width in mm')
     return p.parse_args(argv)
 
 
@@ -189,18 +202,206 @@ def _export(bpy, path):
               bake_anim=False,
               path_mode='RELATIVE',
               embed_textures=False)
-    # Drop options this Blender build does not know, one at a time.
+    return _call(bpy.ops.export_scene.fbx, kw)
+
+
+def _call(op, kw):
+    """Run a Blender operator, dropping options this Blender build does not know, one at a time."""
     for _ in range(len(kw)):
         try:
-            return bpy.ops.export_scene.fbx(**kw)
+            return op(**kw)
         except TypeError as exc:
-            msg = str(exc)
-            bad = next((k for k in list(kw) if k != 'filepath' and k in msg), None)
+            bad = next((k for k in list(kw) if k != 'filepath' and k in str(exc)), None)
             if bad is None:
                 raise
             print(f"[fbx-writer] option not supported, dropped: {bad}")
             kw.pop(bad)
-    return bpy.ops.export_scene.fbx(filepath=path)
+    return op(filepath=kw['filepath'])
+
+
+def _export_obj(bpy, path):
+    # Same orientation as the FBX (Y up, -Z forward), so the OBJ lines up with FBX exports.
+    return _call(bpy.ops.wm.obj_export, dict(
+        filepath=path, export_selected_objects=False, apply_modifiers=False,
+        forward_axis='NEGATIVE_Z', up_axis='Y', global_scale=1.0,
+        export_uv=True, export_normals=True, export_colors=False,
+        export_materials=True, path_mode='RELATIVE',
+        export_triangulated_mesh=False, export_object_groups=False))
+
+
+# ---- 3D printing (STL / 3MF) -------------------------------------------------------------
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _part_label(obj):
+    """'american\\A38_T92\\normal\\l\\Chassis.pri~11~3' + table 'track_L_Shape.indices'
+    -> 'Chassis track_L_Shape'."""
+    name = str(obj.get('te_name') or obj.name).replace('/', '\\').split('\\')[-1]
+    base = name.split('.')[0].split('~')[0] or name
+    table = str(obj.get('primitive_table') or '').replace('.indices', '')
+    if table in ('', 'indices'):
+        return base
+    return f"{base} {table}"
+
+
+def _print_parts(bpy, mm_per_unit):
+    """Every mesh as welded triangles in millimetres, in Blender's Z-up world space, with the
+    triangles of each part turned to face outward (positive signed volume)."""
+    parts = []
+    for obj in sorted(bpy.data.objects, key=lambda o: o.name):
+        if obj.type != 'MESH' or not obj.data.polygons:
+            continue
+        mw = obj.matrix_world
+        me = obj.data
+        pts, index, remap = [], {}, []
+        for v in me.vertices:
+            w = mw @ v.co
+            p = (w.x * mm_per_unit, w.y * mm_per_unit, w.z * mm_per_unit)
+            key = (round(p[0], 4), round(p[1], 4), round(p[2], 4))     # weld coincident vertices
+            i = index.get(key)
+            if i is None:
+                i = len(pts)
+                index[key] = i
+                pts.append(p)
+            remap.append(i)
+        # The tank's own normals, in the same world space, decide which way the faces point: a triangle
+        # "agrees" when its winding faces the same side as the normals at its corners.
+        nmat = mw.to_3x3().inverted_safe().transposed()
+        has_cn = hasattr(me, 'corner_normals')
+        tris, vote = [], 0
+        for poly in me.polygons:
+            vs = [remap[i] for i in poly.vertices]
+            lis = list(poly.loop_indices)
+            for k in range(1, len(vs) - 1):
+                t = (vs[0], vs[k], vs[k + 1])
+                if len(set(t)) != 3:
+                    continue
+                tris.append(t)
+                g = _cross(_sub(pts[t[1]], pts[t[0]]), _sub(pts[t[2]], pts[t[0]]))
+                corner = [lis[0], lis[k], lis[k + 1]]
+                ns = [me.corner_normals[li].vector if has_cn else me.loops[li].normal for li in corner]
+                avg = nmat @ (ns[0] + ns[1] + ns[2])
+                d = _dot(g, (avg.x, avg.y, avg.z))
+                vote += 1 if d > 0 else (-1 if d < 0 else 0)
+        if not tris:
+            continue
+        n = len(pts)
+        c = (sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n, sum(p[2] for p in pts) / n)
+        vol = 0.0
+        for a, b, d in tris:
+            vol += _dot(_sub(pts[a], c), _cross(_sub(pts[b], c), _sub(pts[d], c)))
+        # The signed volume decides when it is a real share of the part's bounding box (closed or nearly
+        # closed parts: hull, chassis, tracks, gun). Open shells (some turrets) have almost no volume, so
+        # there the tank's normals decide. (Normals are not used first: on parts whose node transform
+        # carries the extra Y/Z flip of the FBX convention they point against the geometry.)
+        box = 1.0
+        for k in range(3):
+            box *= max(p[k] for p in pts) - min(p[k] for p in pts)
+        share = abs(vol) / 6.0 / box if box > 0 else 0.0
+        if share >= 0.02:
+            flip, why = vol < 0, f"volume ({share:.0%} of its box)"
+        elif abs(vote) >= 0.2 * len(tris):
+            flip, why = vote < 0, f"normals {vote:+d}/{len(tris)} (volume only {share:.2%} of its box)"
+        else:
+            flip, why = vol < 0, f"volume ({share:.2%} of its box, normals mixed {vote:+d}/{len(tris)})"
+        print(f"[fbx-writer] {_part_label(obj)}: faces {'flipped' if flip else 'kept'}, decided by {why}")
+        if flip:
+            tris = [(a, d, b) for a, b, d in tris]
+        parts.append({'name': _part_label(obj), 'pts': pts, 'tris': tris})
+    if not parts:
+        raise RuntimeError("nothing to export")
+    return parts
+
+
+def _write_stl(path, parts):
+    """Binary STL of the assembled tank, standing on Z = 0."""
+    import struct
+    zmin = min(p[2] for part in parts for p in part['pts'])
+    total = sum(len(part['tris']) for part in parts)
+    with open(path, 'wb') as fh:
+        fh.write(b'Tank Exporter STL (mm)'.ljust(80, b' '))
+        fh.write(struct.pack('<I', total))
+        for part in parts:
+            pts = part['pts']
+            for a, b, d in part['tris']:
+                A, B, D = pts[a], pts[b], pts[d]
+                n = _cross(_sub(B, A), _sub(D, A))
+                ln = (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5 or 1.0
+                fh.write(struct.pack('<12fH', n[0] / ln, n[1] / ln, n[2] / ln,
+                                     A[0], A[1], A[2] - zmin, B[0], B[1], B[2] - zmin,
+                                     D[0], D[1], D[2] - zmin, 0))
+    print(f"[fbx-writer] STL: {len(parts)} parts, {total} triangles")
+
+
+def _write_3mf(path, parts, bed, title, scale):
+    """3MF with every part as its own object, laid out in rows on the bed, each on Z = 0."""
+    import zipfile
+    from xml.sax.saxutils import escape, quoteattr
+    gap = 5.0
+    boxes = []
+    for part in parts:
+        xs = [p[0] for p in part['pts']]
+        ys = [p[1] for p in part['pts']]
+        zs = [p[2] for p in part['pts']]
+        boxes.append((min(xs), min(ys), min(zs), max(xs), max(ys), max(zs)))
+    # Deepest parts first; fill a row left to right, start a new row when it would pass the bed width.
+    order = sorted(range(len(parts)), key=lambda i: -(boxes[i][4] - boxes[i][1]))
+    x = y = row_depth = 0.0
+    offset = {}
+    for i in order:
+        bx = boxes[i]
+        w, d = bx[3] - bx[0], bx[4] - bx[1]
+        if x > 0 and x + w > bed:
+            x, y, row_depth = 0.0, y + row_depth + gap, 0.0
+        offset[i] = (x - bx[0], y - bx[1], -bx[2])
+        x += w + gap
+        row_depth = max(row_depth, d)
+    used_w = max(offset[i][0] + boxes[i][3] for i in offset)
+    used_d = max(offset[i][1] + boxes[i][4] for i in offset)
+
+    out = ['<?xml version="1.0" encoding="UTF-8"?>',
+           '<model unit="millimeter" xml:lang="en-US" '
+           'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
+           f'<metadata name="Title">{escape(title)}</metadata>',
+           '<metadata name="Application">Tank Exporter</metadata>',
+           f'<metadata name="Description">{escape(f"{title} at 1:{scale:g}, {len(parts)} parts")}</metadata>',
+           '<resources>']
+    for i, part in enumerate(parts):
+        ox, oy, oz = offset[i]
+        out.append(f'<object id="{i + 1}" type="model" name={quoteattr(part["name"])}><mesh><vertices>')
+        out.extend(f'<vertex x="{p[0] + ox:.4f}" y="{p[1] + oy:.4f}" z="{p[2] + oz:.4f}"/>' for p in part['pts'])
+        out.append('</vertices><triangles>')
+        out.extend(f'<triangle v1="{a}" v2="{b}" v3="{d}"/>' for a, b, d in part['tris'])
+        out.append('</triangles></mesh></object>')
+    out.append('</resources><build>')
+    out.extend(f'<item objectid="{i + 1}"/>' for i in range(len(parts)))
+    out.append('</build></model>')
+
+    types = ('<?xml version="1.0" encoding="UTF-8"?>'
+             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+             '</Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+            '</Relationships>')
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', types)
+        z.writestr('_rels/.rels', rels)
+        z.writestr('3D/3dmodel.model', '\n'.join(out))
+    print(f"[fbx-writer] 3MF: {len(parts)} parts laid out on {used_w:.1f} x {used_d:.1f} mm")
 
 
 def main():
@@ -226,11 +427,21 @@ def main():
         _build(bpy, m, tex_dir, images, to_blender)
         count += 1
 
-    result = _export(bpy, args.output)
+    if args.format == 'fbx':
+        result = _export(bpy, args.output)
+    elif args.format == 'obj':
+        result = _export_obj(bpy, args.output)
+    else:
+        parts = _print_parts(bpy, 1000.0 / max(args.scale, 0.001))
+        if args.format == 'stl':
+            _write_stl(args.output, parts)
+        else:
+            _write_3mf(args.output, parts, args.bed, payload.get('name') or 'Tank', args.scale)
+        result = {'FINISHED'}
     if 'FINISHED' not in result or not os.path.isfile(args.output):
         print(f"[fbx-writer] export failed: {result}")
         sys.exit(4)
-    print(f"[fbx-writer] wrote {args.output} with {count} meshes")
+    print(f"[fbx-writer] wrote {args.output} ({args.format}) with {count} meshes")
 
 
 if __name__ == '__main__':

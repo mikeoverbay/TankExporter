@@ -1829,7 +1829,8 @@ outahere:
         Dim dp = My.Settings.res_mods_path + "\" + fn
         frmWritePrimitive.SAVE_NAME = dp
         If Not Directory.Exists(dp) Then
-            If MsgBox("It appears You have not extracted data for this model." + vbCrLf +
+            ' Automated test runs (Debug) answer No: they must never write to the game's res_mods.
+            If Not test_switch_present() AndAlso MsgBox("It appears You have not extracted data for this model." + vbCrLf +
                       "There is no place to save this new Model." + vbCrLf +
                        "Would you like to extract the data from the .PKG files?", MsgBoxStyle.YesNo, "Extract?") = MsgBoxResult.Yes Then
                 file_name = "1:dummy:" + Path.GetFileNameWithoutExtension(dp.Replace("/", "\"))

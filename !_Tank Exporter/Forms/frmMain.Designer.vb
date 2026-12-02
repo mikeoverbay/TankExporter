@@ -101,6 +101,7 @@ Partial Class frmMain
         Me.m_2013_fbx = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStripSeparator33 = New System.Windows.Forms.ToolStripSeparator()
         Me.m_export_STL = New System.Windows.Forms.ToolStripMenuItem()
+        Me.m_export_3mf = New System.Windows.Forms.ToolStripMenuItem()
         Me.m_export_to_obj = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStripSeparator15 = New System.Windows.Forms.ToolStripSeparator()
         Me.m_view_res_mods_folder = New System.Windows.Forms.ToolStripMenuItem()
@@ -627,7 +628,7 @@ Partial Class frmMain
         '
         'm_ExportExtract
         '
-        Me.m_ExportExtract.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.m_extract, Me.ToolStripSeparator32, Me.m_export_to_glTF, Me.m_2013_fbx, Me.ToolStripSeparator33, Me.m_export_STL, Me.m_export_to_obj, Me.ToolStripSeparator15, Me.m_view_res_mods_folder, Me.ToolStripSeparator6, Me.m_clean_res_mods, Me.ToolStripSeparator17, Me.m_screen_cap})
+        Me.m_ExportExtract.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.m_extract, Me.ToolStripSeparator32, Me.m_export_to_glTF, Me.m_2013_fbx, Me.ToolStripSeparator33, Me.m_export_to_obj, Me.m_export_STL, Me.m_export_3mf, Me.ToolStripSeparator15, Me.m_view_res_mods_folder, Me.ToolStripSeparator6, Me.m_clean_res_mods, Me.ToolStripSeparator17, Me.m_screen_cap})
         Me.m_ExportExtract.Enabled = False
         Me.m_ExportExtract.Name = "m_ExportExtract"
         Me.m_ExportExtract.Size = New System.Drawing.Size(92, 23)
@@ -665,15 +666,19 @@ Partial Class frmMain
         '
         Me.m_export_STL.Name = "m_export_STL"
         Me.m_export_STL.Size = New System.Drawing.Size(237, 22)
-        Me.m_export_STL.Text = "Export STL"
-        Me.m_export_STL.Visible = False
+        Me.m_export_STL.Text = "Export STL (3D print)"
+        '
+        'm_export_3mf
+        '
+        Me.m_export_3mf.Name = "m_export_3mf"
+        Me.m_export_3mf.Size = New System.Drawing.Size(237, 22)
+        Me.m_export_3mf.Text = "Export 3MF (3D print, parts laid out)"
         '
         'm_export_to_obj
         '
         Me.m_export_to_obj.Name = "m_export_to_obj"
         Me.m_export_to_obj.Size = New System.Drawing.Size(237, 22)
         Me.m_export_to_obj.Text = "Export OBJ"
-        Me.m_export_to_obj.Visible = False
         '
         'ToolStripSeparator15
         '
@@ -1955,6 +1960,7 @@ Partial Class frmMain
     Friend WithEvents m_rebuild_XML As ToolStripMenuItem
     Friend WithEvents m_import_GLB As ToolStripMenuItem
     Friend WithEvents m_export_STL As ToolStripMenuItem
+    Friend WithEvents m_export_3mf As ToolStripMenuItem
     Friend WithEvents m_import_2016_fbx As ToolStripMenuItem
     Friend WithEvents m_2013_fbx As ToolStripMenuItem
     Friend WithEvents ToolStripSeparator33 As ToolStripSeparator

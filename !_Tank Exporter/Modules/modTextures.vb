@@ -485,9 +485,9 @@ Module modTextures
         Gl.glLineWidth(6)
         Gl.glBegin(Gl.GL_TRIANGLES)
         For j = 1 To _group(id).indices.Length - 1
-            p1 = _group(id).indices(j).v1 - _group(id).startVertex_
-            p2 = _group(id).indices(j).v2 - _group(id).startVertex_
-            p3 = _group(id).indices(j).v3 - _group(id).startVertex_
+            p1 = _group(id).indices(j).v1   ' already relative to the group (ModTankLoader subtracts startVertex_)
+            p2 = _group(id).indices(j).v2
+            p3 = _group(id).indices(j).v3
             uv2a.x = _group(id).vertices(p1).u2
             uv2a.y = _group(id).vertices(p1).v2
             uv2b.x = _group(id).vertices(p2).u2
@@ -518,9 +518,9 @@ Module modTextures
         Gl.glPolygonMode(Gl.GL_FRONT_AND_BACK, Gl.GL_FILL)
         Gl.glBegin(Gl.GL_TRIANGLES)
         For j = 1 To _group(id).indices.Length - 1
-            p1 = _group(id).indices(j).v1 - _group(id).startVertex_
-            p2 = _group(id).indices(j).v2 - _group(id).startVertex_
-            p3 = _group(id).indices(j).v3 - _group(id).startVertex_
+            p1 = _group(id).indices(j).v1   ' already relative to the group (ModTankLoader subtracts startVertex_)
+            p2 = _group(id).indices(j).v2
+            p3 = _group(id).indices(j).v3
             uv2a.x = _group(id).vertices(p1).u2
             uv2a.y = _group(id).vertices(p1).v2
             uv2b.x = _group(id).vertices(p2).u2
@@ -654,9 +654,9 @@ save_it:
         Gl.glLineWidth(6)
         Gl.glBegin(Gl.GL_TRIANGLES)
         For j = 1 To _group(id).indices.Length - 1
-            p1 = _group(id).indices(j).v1 - _group(id).startVertex_
-            p2 = _group(id).indices(j).v2 - _group(id).startVertex_
-            p3 = _group(id).indices(j).v3 - _group(id).startVertex_
+            p1 = _group(id).indices(j).v1   ' already relative to the group (ModTankLoader subtracts startVertex_)
+            p2 = _group(id).indices(j).v2
+            p3 = _group(id).indices(j).v3
             uv2a.x = _group(id).vertices(p1).u2
             uv2a.y = _group(id).vertices(p1).v2
             uv2b.x = _group(id).vertices(p2).u2
@@ -687,9 +687,9 @@ save_it:
         Gl.glPolygonMode(Gl.GL_FRONT_AND_BACK, Gl.GL_FILL)
         Gl.glBegin(Gl.GL_TRIANGLES)
         For j = 1 To _group(id).indices.Length - 1
-            p1 = _group(id).indices(j).v1 - _group(id).startVertex_
-            p2 = _group(id).indices(j).v2 - _group(id).startVertex_
-            p3 = _group(id).indices(j).v3 - _group(id).startVertex_
+            p1 = _group(id).indices(j).v1   ' already relative to the group (ModTankLoader subtracts startVertex_)
+            p2 = _group(id).indices(j).v2
+            p3 = _group(id).indices(j).v3
             uv2a.x = _group(id).vertices(p1).u2
             uv2a.y = _group(id).vertices(p1).v2
             uv2b.x = _group(id).vertices(p2).u2

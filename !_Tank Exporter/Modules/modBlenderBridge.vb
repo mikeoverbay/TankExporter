@@ -34,9 +34,19 @@ Module modBlenderBridge
         End Using
     End Function
 
-    ' Menu "Export FBX": the same save dialog and texture export as before, then Blender writes the FBX.
+    ' Print scale 1:N for STL / 3MF, remembered for the session.
+    Private print_scale As Double = 35.0
+
+    ' Menu "Export 2014 FBX": the same save dialog and texture export as before, then Blender writes the FBX.
     ' preset_path skips the dialog (test hook).
     Public Sub export_fbx_blender_gui(Optional preset_path As String = "")
+        export_blender_gui("fbx", preset_path)
+    End Sub
+
+    ' Menus "Export FBX / OBJ / STL / 3MF". format: fbx, obj, stl or 3mf.
+    ' FBX and OBJ get the textures (PNG, in "<file folder>\<tank name>"); STL and 3MF are for 3D printing
+    ' and ask for the print scale instead.
+    Public Sub export_blender_gui(format As String, Optional preset_path As String = "", Optional preset_scale As Double = 0)
         Dim ar() As String
         If PRIMITIVES_MODE Then
             ar = Path.GetFileNameWithoutExtension(frmMain.OpenFileDialog1.FileName).Split("~")
@@ -44,38 +54,69 @@ Module modBlenderBridge
             ar = TANK_NAME.Split(":")
         End If
         file_name = current_tank_name
+        Dim upper As String = format.ToUpperInvariant()
         Dim out_path As String = preset_path
         If out_path = "" Then
             With frmMain.SaveFileDialog1
-                .InitialDirectory = My.Settings.fbx_path
-                .Filter = "FBX|*.fbx"
-                .Title = "Save FBX.."
-                .FileName = Path.GetFileName(ar(0)) & If(CRASH_MODE, "_CRASHED.fbx", ".fbx")
+                .InitialDirectory = If(String.IsNullOrEmpty(My.Settings.fbx_path), "", Path.GetDirectoryName(My.Settings.fbx_path))
+                .Filter = upper & "|*." & format
+                .Title = "Save " & upper & ".."
+                .FileName = Path.GetFileName(ar(0)) & If(CRASH_MODE, "_CRASHED", "") & "." & format
                 .AddExtension = True
                 .RestoreDirectory = True
                 If .ShowDialog <> DialogResult.OK Then Return
                 out_path = .FileName
             End With
         End If
+
+        Dim scale As Double = print_scale
+        If format = "stl" OrElse format = "3mf" Then
+            If preset_scale > 0 Then
+                scale = preset_scale
+            Else
+                Dim answer As String = InputBox("Print scale 1 : N" & vbCrLf & vbCrLf &
+                                                "For example 35 for 1:35, 72 for 1:72. The file is written in millimetres." &
+                                                If(format = "3mf", vbCrLf & "The parts are laid out side by side on the print bed.", ""),
+                                                "Export " & upper, print_scale.ToString(Globalization.CultureInfo.InvariantCulture))
+                If answer.Trim() = "" Then Return
+                If Not Double.TryParse(answer.Trim().Replace(",", "."), Globalization.NumberStyles.Float,
+                                       Globalization.CultureInfo.InvariantCulture, scale) OrElse scale <= 0 Then
+                    MsgBox("Please enter a number such as 35.", MsgBoxStyle.Exclamation, "Export " & upper)
+                    Return
+                End If
+            End If
+            print_scale = scale
+        End If
+
         My.Settings.fbx_path = out_path
-        export_fbx_textures(False, 0) ' writes the PNGs to FBX_Texture_path = "<fbx folder>\<tank name>"
+        If format = "fbx" OrElse format = "obj" Then
+            ' Writes the PNGs to FBX_Texture_path = "<file folder>\<model name>".
+            ' A loaded .primitives_processed (buildings etc.) has its own texture export: atlas
+            ' materials are baked to Atlas_AM_map_<n> / Atlas_NM_map_<n>.
+            If PRIMITIVES_MODE Then
+                export_primitive_fbx_textures()
+            Else
+                export_fbx_textures(False, 0)
+            End If
+        End If
         Try
-            frmMain.info_Label.Text = "Writing the FBX with Blender..."
+            frmMain.info_Label.Text = "Writing the " & upper & " with Blender..."
             frmMain.info_Label.Visible = True
             Application.DoEvents()
-            export_fbx_with_blender(out_path, FBX_Texture_path)
+            export_fbx_with_blender(out_path, FBX_Texture_path, format, scale)
         Catch ex As Exception
-            MsgBox(ex.Message, MsgBoxStyle.Exclamation, "FBX export")
+            MsgBox(ex.Message, MsgBoxStyle.Exclamation, upper & " export")
         Finally
             frmMain.info_Label.Visible = False
         End Try
     End Sub
 
-    ' Writes the loaded tank (_group / _object) to an FBX through Blender.
-    ' The file holds the same data the Aspose export wrote (export_aspose_fbx), so the import code and
+    ' Writes the loaded tank (_group / _object) through Blender as FBX (default), OBJ, STL or 3MF.
+    ' The FBX holds the same data the Aspose export wrote (export_aspose_fbx), so the import code and
     ' older files work the same. Textures are expected in tex_dir (export_fbx_textures writes them there).
-    Public Function export_fbx_with_blender(output_path As String, Optional tex_dir As String = Nothing) As Boolean
-        If Not output_path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) Then output_path &= ".fbx"
+    Public Function export_fbx_with_blender(output_path As String, Optional tex_dir As String = Nothing,
+                                            Optional format As String = "fbx", Optional scale As Double = 35.0) As Boolean
+        If Not output_path.EndsWith("." & format, StringComparison.OrdinalIgnoreCase) Then output_path &= "." & format
         If String.IsNullOrEmpty(tex_dir) Then tex_dir = FBX_Texture_path
         If String.IsNullOrEmpty(tex_dir) OrElse Not Directory.Exists(tex_dir) Then tex_dir = Path.GetDirectoryName(output_path)
 
@@ -84,18 +125,24 @@ Module modBlenderBridge
         If count = 0 Then Throw New Exception("Nothing loaded to export.")
 
         ' Write next to the target first, so a failed export leaves an existing file untouched.
-        Dim temp_out As String = Path.Combine(Path.GetDirectoryName(output_path),
-                                              Path.GetFileNameWithoutExtension(output_path) & ".blender_tmp.fbx")
-        If File.Exists(temp_out) Then File.Delete(temp_out)
+        ' OBJ is the exception: its .mtl is named after the OBJ, so it is written under its final name.
+        Dim temp_out As String = If(format = "obj", output_path,
+                                    Path.Combine(Path.GetDirectoryName(output_path),
+                                                 Path.GetFileNameWithoutExtension(output_path) & ".blender_tmp." & format))
+        If format <> "obj" AndAlso File.Exists(temp_out) Then File.Delete(temp_out)
         Dim log_path As String = Path.Combine(Path.GetTempPath(), "tank_blender_export.log")
+        Dim inv = Globalization.CultureInfo.InvariantCulture
         Dim ok As Boolean = run_blender(blender_script("_blender_runner.py"),
-                                        "--input """ & payload_path & """ --output """ & temp_out & """",
+                                        "--input """ & payload_path & """ --output """ & temp_out & """ --format " & format &
+                                        " --scale " & scale.ToString("R", inv),
                                         log_path)
         If Not ok OrElse Not File.Exists(temp_out) Then
-            Throw New Exception("Blender could not write the FBX. Details are in " & log_path)
+            Throw New Exception("Blender could not write the " & format.ToUpperInvariant() & ". Details are in " & log_path)
         End If
-        File.Copy(temp_out, output_path, True)
-        File.Delete(temp_out)
+        If temp_out <> output_path Then
+            File.Copy(temp_out, output_path, True)
+            File.Delete(temp_out)
+        End If
         Return True
     End Function
 
@@ -127,8 +174,14 @@ Module modBlenderBridge
                     If String.IsNullOrEmpty(g.table_entry_name) Then w.WriteNull() Else w.WriteValue(g.table_entry_name)
                     w.WritePropertyName("primitive_index") : w.WriteValue(item)
                     w.WritePropertyName("material") : w.WriteValue("Material00" & item.ToString())
-                    w.WritePropertyName("diffuse") : write_texture_name(w, g.color_name)
-                    w.WritePropertyName("normal") : write_texture_name(w, g.normal_name)
+                    If PRIMITIVES_MODE AndAlso g.is_atlas_type = 1 Then
+                        ' Names export_primitive_fbx_textures gave the baked atlas textures.
+                        w.WritePropertyName("diffuse") : w.WriteValue("Atlas_AM_map_" & g.fbx_texture_id.ToString() & ".png")
+                        w.WritePropertyName("normal") : w.WriteValue("Atlas_NM_map_" & g.fbx_N_texture_id.ToString() & ".png")
+                    Else
+                        w.WritePropertyName("diffuse") : write_texture_name(w, g.color_name)
+                        w.WritePropertyName("normal") : write_texture_name(w, g.normal_name)
+                    End If
 
                     w.WritePropertyName("positions") : w.WriteStartArray()
                     For i = 0 To nv - 1
@@ -231,12 +284,14 @@ Module modBlenderBridge
         scl(0) = sx : scl(1) = sy : scl(2) = sz
     End Sub
 
-    ' Texture name as the old export wrote it: the file name with .dds changed to .png.
+    ' Texture name as the PNG the texture export saved: the file name with its extension changed to .png
+    ' (same as the old export's ".dds" -> ".png", and also right for names without an extension, such as
+    ' the "empty_AM_<n>" placeholders of primitives).
     Private Sub write_texture_name(w As JsonTextWriter, source As String)
         If String.IsNullOrEmpty(source) Then
             w.WriteNull()
         Else
-            w.WriteValue(Path.GetFileName(source).Replace(".dds", ".png"))
+            w.WriteValue(Path.ChangeExtension(Path.GetFileName(source), ".png"))
         End If
     End Sub
 
