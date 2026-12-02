@@ -1569,9 +1569,9 @@ no_UV2EVER:
                     br.Write(v.x)
                     br.Write(v.y)
                     br.Write(v.z)
-                    comp.vertices(k).n = packnormalFBX888_writePrimitive_NEWMODEL(toFBXv(n))
-                    comp.vertices(k).t = packnormalFBX888_writePrimitive_NEWMODEL(toFBXv(tn))
-                    comp.vertices(k).bn = packnormalFBX888_writePrimitive_NEWMODEL(toFBXv(bn))
+                    comp.vertices(k).n = pack_normal_888_writePrimitive_NEWMODEL(n)
+                    comp.vertices(k).t = pack_normal_888_writePrimitive_NEWMODEL(tn)
+                    comp.vertices(k).bn = pack_normal_888_writePrimitive_NEWMODEL(bn)
 
 
 
@@ -1599,9 +1599,9 @@ no_UV2EVER:
                     bn.x = comp.vertices(k).bnx
                     bn.y = comp.vertices(k).bny
                     bn.z = comp.vertices(k).bnz
-                    comp.vertices(k).n = packnormalFBX888_writePrimitive(toFBXv(n))
-                    comp.vertices(k).t = packnormalFBX888_writePrimitive(toFBXv(tn))
-                    comp.vertices(k).bn = packnormalFBX888_writePrimitive(toFBXv(bn))
+                    comp.vertices(k).n = pack_normal_888_writePrimitive(n)
+                    comp.vertices(k).t = pack_normal_888_writePrimitive(tn)
+                    comp.vertices(k).bn = pack_normal_888_writePrimitive(bn)
                 End If
                 'TBN flipping done.
                 If k < 5 Then
@@ -1878,4 +1878,57 @@ no_UV2EVER:
             grp.vertices(v).n = 0
         Next
     End Sub
+
+    ' FbxSDK-free copies of modFBX.packnormalFBX888_writePrimitive / _NEWMODEL (same math, bit for bit).
+    ' Those take Skill.FbxSDK.FbxVector4, and FbxSDK.dll is x86-only: in the 64-bit build any method
+    ' that calls them (write_vertex_data) cannot even be JIT-compiled.
+    Private Sub normalize_xyz(ByRef x As Double, ByRef y As Double, ByRef z As Double)
+        ' Same as FbxVector4.Normalize: XYZ length, left unchanged when the length is 0.
+        Dim len As Double = Math.Sqrt(x * x + y * y + z * z)
+        If len <> 0.0 Then
+            x /= len : y /= len : z /= len
+        End If
+    End Sub
+    Private Function s_to_int_888(ByVal n As Single) As Byte
+        ' Copy of modFBX.s_to_int (Private there).
+        Dim scaled As Double = ((n + 1.0) * 0.5) * 254.0
+        Dim index As Integer = CInt(Math.Round(scaled))
+        If index < 0 Then
+            index = 0
+        ElseIf index > 254 Then
+            index = 254
+        End If
+        Return CByte(254 - index)
+    End Function
+    Private Function pack_normal_888_writePrimitive(ByVal v As vect3) As UInt32
+        Try
+            Dim x As Double = v.x, y As Double = v.y, z As Double = v.z
+            normalize_xyz(x, y, z)
+            x = Math.Round(x, 4) : y = Math.Round(y, 4) : z = Math.Round(z, 4)
+            Dim nx As Int32 = s_to_int_888(-x)
+            Dim ny As Int32 = s_to_int_888(-y)
+            Dim nz As Int32 = s_to_int_888(-z)
+            Dim nu = CLng(nz << 16)
+            Dim nm = CLng(ny << 8)
+            Dim nb = CInt(nx)
+            Return Convert.ToUInt32((nu And &HFF0000) + (nm And &HFF00) + (nb And &HFF))
+        Catch ex As Exception
+        End Try
+        Return 0
+    End Function
+    Private Function pack_normal_888_writePrimitive_NEWMODEL(ByVal v As vect3) As UInt32
+        Try
+            Dim x As Double = CSng(Math.Round(CDbl(v.x), 4))
+            Dim y As Double = CSng(Math.Round(CDbl(v.y), 4))
+            Dim z As Double = CSng(Math.Round(CDbl(v.z), 4))
+            normalize_xyz(x, y, z)
+            Dim nx As Byte = s_to_int_888(x)
+            Dim ny As Byte = s_to_int_888(y)
+            Dim nz As Byte = s_to_int_888(z)
+            Return CUInt((CInt(nz) << 16) Or (CInt(ny) << 8) Or CInt(nx))
+        Catch ex As Exception
+            Console.WriteLine($"Error in packing function: {ex.Message}")
+            Return 0
+        End Try
+    End Function
 End Module
