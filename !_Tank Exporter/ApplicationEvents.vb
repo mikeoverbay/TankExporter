@@ -7,12 +7,13 @@
     ' NetworkAvailabilityChanged: Raised when the network connection is connected or disconnected.
     Partial Friend Class MyApplication
 
-        ' RELEASE BLOCKER (temporary test hook): --dump-fbx <model.fbx> <out.txt> <dll|blender>
-        ' Reads the FBX with the chosen backend, writes everything it returned to <out.txt>,
-        ' and exits before the main window, OpenGL or the update check start.
-        ' Errors go to <out.txt>.error.txt.
-        ' RELEASE BLOCKER (temporary test hook): --dump-primitives <model.fbx> <out.txt> <sdk|blender>
-        ' Runs the Import Primitives FBX reading step with the FBX SDK or Blender and writes fbxgrp.
+#If DEBUG Then
+        ' Test switches for tools\fbx_tests (Debug builds only; a Release build ignores them).
+        '   --dump-fbx <model.fbx> <out.txt> <dll|blender>
+        '       Reads the FBX with the chosen backend and writes everything it returned to <out.txt>.
+        '   --dump-primitives <model.fbx> <out.txt> <sdk|blender>
+        '       Runs the Import Primitives FBX reading step with the FBX SDK or Blender and writes fbxgrp.
+        ' Both exit before the main window, OpenGL or the update check start. Errors go to <out.txt>.error.txt.
         Private Sub MyApplication_Startup(sender As Object, e As ApplicationServices.StartupEventArgs) Handles Me.Startup
             Dim a = e.CommandLine
             Dim pi = a.IndexOf("--dump-primitives")
@@ -38,6 +39,7 @@
             End Try
             e.Cancel = True
         End Sub
+#End If
 
     End Class
 End Namespace

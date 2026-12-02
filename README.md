@@ -35,7 +35,9 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 - Pillboxes, spawned units, observers, dummies and tanks without models are left out of the list.
 
 **Fixes**
-- Loading .primitives_processed files directly works again, with textures (buildings too).
+- Loading .primitives_processed files directly works again, with textures (buildings too). Opening one from Explorer with Tank Exporter ("Open with") loads it too.
+- Tanks whose files a game patch moved to another package part load again (for example A14_T30, and the tier 8 tanks now in vehicles_level_08-part4).
+- The item list is no longer rebuilt at every start, only on a fresh install or when the game folder changes.
 - Fixed face winding and normal flips on FBX round trips.
 - Fixed the black view after Hide Right Plane.
 

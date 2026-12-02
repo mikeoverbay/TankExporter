@@ -159,8 +159,8 @@ Public Class frmMain
     End Function
     Sub ShowUpdateMessage()
 #If DEBUG Then
-        ' RELEASE BLOCKER: temporary. Debug builds (IDE runs and automated test runs) never prompt
-        ' to update. Remove/verify this before any release build or MSI.
+        ' Debug builds (IDE runs and automated test runs) never prompt to update: their version is
+        ' usually ahead of the server's. Release builds always check.
         Return
 #End If
         ' Show a message box with Yes/No options
@@ -8479,7 +8479,7 @@ fuckit:
         loaded_from_resmods = False
     End Sub
 
-    Private import_primitives_preset As String = ""   ' TEMP test hook (RELEASE BLOCKER): --import-primitives-fbx
+    Private import_primitives_preset As String = ""   ' set only by the --import-primitives-fbx switch (Debug builds)
 
     Private Sub m_import_primitives_fbx_Click(sender As Object, e As EventArgs) Handles m_import_primitives_fbx.Click
         PRIMITIVES_MODE = False
@@ -9830,8 +9830,13 @@ outta_here:
         Dim arg_index = Array.IndexOf(args, "--load-primitive")
         If arg_index >= 0 AndAlso arg_index + 1 < args.Length Then
             load_primitive_file(args(arg_index + 1))
+        ElseIf args.Length = 2 AndAlso is_primitive_file(args(1)) Then
+            ' Opened from Explorer ("Open with" / file association): Windows passes just the file path.
+            load_primitive_file(args(1))
         End If
-        ' TEMP debug hook: --import-fbx <path> runs the FBX import without the dialog and
+#If DEBUG Then
+        ' Test switches for tools\fbx_tests (Debug builds only).
+        ' --import-fbx <path> runs the FBX import without the dialog and
         ' writes any exception with its full stack trace to fbx_import_error.txt in Temp.
         Dim fbx_index = Array.IndexOf(args, "--import-fbx")
         If fbx_index >= 0 AndAlso fbx_index + 1 < args.Length Then
@@ -9841,7 +9846,7 @@ outta_here:
                 IO.File.WriteAllText(IO.Path.Combine(IO.Path.GetTempPath(), "fbx_import_error.txt"), ex.ToString())
             End Try
         End If
-        ' TEMP test hook (RELEASE BLOCKER): --import-primitives-fbx <path> runs File > Import Primitives FBX
+        ' --import-primitives-fbx <path> runs File > Import Primitives FBX
         ' on that file without the dialog; errors go to fbx_import_error.txt in Temp.
         Dim prim_index = Array.IndexOf(args, "--import-primitives-fbx")
         If prim_index >= 0 AndAlso prim_index + 1 < args.Length Then
@@ -9854,7 +9859,7 @@ outta_here:
                 import_primitives_preset = ""
             End Try
         End If
-        ' TEMP test hook (RELEASE BLOCKER): --export-test <tank name> <folder> loads the tank and writes it
+        ' --export-test <tank name> <folder> loads the tank and writes it
         ' with both exporters, to <folder>\aspose\<tank>.fbx and <folder>\blender\<tank>.fbx, then
         ' writes <folder>\export_test_done.txt ("ok" or the error).
         Dim export_index = Array.IndexOf(args, "--export-test")
@@ -9867,10 +9872,19 @@ outta_here:
                 IO.File.WriteAllText(done_path, ex.ToString())
             End Try
         End If
+#End If
     End Sub
 
-    Private export_test_running As Boolean = False   ' TEMP test hook (RELEASE BLOCKER)
+    ' A .primitives_processed (or .primitives) file that exists.
+    Private Function is_primitive_file(path As String) As Boolean
+        If String.IsNullOrEmpty(path) OrElse path.StartsWith("-") OrElse Not IO.File.Exists(path) Then Return False
+        Dim ext As String = IO.Path.GetExtension(path).ToLowerInvariant()
+        Return ext = ".primitives_processed" OrElse ext = ".primitives"
+    End Function
 
+    Private export_test_running As Boolean = False   ' set only by the --export-test switch (Debug builds)
+
+#If DEBUG Then
     Private Sub run_export_test(tank As String, folder As String)
         export_test_running = True
         Dim found As TreeNode = Nothing
@@ -9901,6 +9915,7 @@ outta_here:
         export_fbx_textures(False, 0)
         export_fbx_with_blender(blender_path, FBX_Texture_path)
     End Sub
+#End If
 
     Private Sub check_blender_install()
         If FindBlender() IsNot Nothing OrElse My.Settings.blender_opt_out Then Return

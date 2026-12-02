@@ -315,11 +315,16 @@ outofhere:
         Try
             frmMain.info_Label.Text = "Reading the FBX with Blender..."
             Application.DoEvents()
-            If Environment.GetCommandLineArgs().Contains("--primitives-sdk") Then   ' TEMP test hook (RELEASE BLOCKER)
+#If DEBUG Then
+            ' Test switch (Debug builds only): --primitives-sdk runs the old FBX SDK reader for comparison.
+            If Environment.GetCommandLineArgs().Contains("--primitives-sdk") Then
                 read_primitives_sdk(frmMain.OpenFileDialog1.FileName)
             Else
                 read_primitives_blender(frmMain.OpenFileDialog1.FileName)
             End If
+#Else
+            read_primitives_blender(frmMain.OpenFileDialog1.FileName)
+#End If
         Catch ex As Exception
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "FBX Load Error...")
         End Try
@@ -1395,7 +1400,7 @@ outahere:
 
             GC.Collect()
         Catch ex As Exception
-            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "process_fbx_data: " & ex.ToString())
+            test_write(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "process_fbx_data: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
             Return
         End Try
@@ -1403,7 +1408,7 @@ outahere:
             get_component_index() 'build indexing table
 
         Catch ex As Exception
-            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "get_component_index: " & ex.ToString())
+            test_write(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "get_component_index: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
 
         End Try

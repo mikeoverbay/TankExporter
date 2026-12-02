@@ -621,10 +621,7 @@ Module mod_Exporter
     Private Function load_fbx_texture(ByVal open_path As String, ByVal name As String, ByVal mesh_name As String, ByVal log_path As String) As Integer
         For Each c In fbx_texture_candidates(open_path, name, mesh_name)
             Dim id As Integer = CInt(get_fbx_texture(c))
-            Try
-                File.AppendAllText(log_path, "   tried " & c & " -> id " & id & vbCrLf)
-            Catch
-            End Try
+            test_log(log_path, "   tried " & c & " -> id " & id & vbCrLf)
             If id > 0 Then Return id
         Next
         Return 0
@@ -662,6 +659,26 @@ Module mod_Exporter
         Next
         Return found
     End Function
+
+    ' Diagnostics read by the automated tests in tools\fbx_tests. Debug builds only: a Release build
+    ' writes nothing to the user's Temp folder.
+    Public Sub test_log(path As String, text As String)
+#If DEBUG Then
+        Try
+            File.AppendAllText(path, text)
+        Catch
+        End Try
+#End If
+    End Sub
+
+    Public Sub test_write(path As String, text As String)
+#If DEBUG Then
+        Try
+            File.WriteAllText(path, text)
+        Catch
+        End Try
+#End If
+    End Sub
 
     ' Brings every part-name format Tank Exporter has written since 2018 to the current one, so files
     ' people built from old exports keep loading:
@@ -846,20 +863,20 @@ Module mod_Exporter
                     fbxgrp(i).is_new_model = False
                     _group(i).is_new_model = False
                 End If
-                ' TEMP texture diagnostics: what the reader returned, where it was looked for, and the result.
+                ' Texture diagnostics for the automated tests (Debug builds only, see test_log).
                 Dim tex_log_path As String = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_texture_log.txt")
-                System.IO.File.AppendAllText(tex_log_path, "group " & i & " name=" & fbxgrp(i).name & " color=[" & If(fbxgrp(i).color_name, "NOTHING") & "] normal=[" & If(fbxgrp(i).normal_name, "NOTHING") & "]" & vbCrLf)
+                test_log(tex_log_path, "group " & i & " name=" & fbxgrp(i).name & " color=[" & If(fbxgrp(i).color_name, "NOTHING") & "] normal=[" & If(fbxgrp(i).normal_name, "NOTHING") & "]" & vbCrLf)
                 If fbxgrp(i).color_name IsNot Nothing Then
                     fbxgrp(i).color_Id = load_fbx_texture(open_path, fbxgrp(i).color_name, fbxgrp(i).name, tex_log_path)
                     If fbxgrp(i).color_Id <= 0 Then fbxgrp(i).color_Id = white_id   ' nothing loaded: plain white, as with no texture
-                    System.IO.File.AppendAllText(tex_log_path, "   color_Id=" & fbxgrp(i).color_Id & vbCrLf)
+                    test_log(tex_log_path, "   color_Id=" & fbxgrp(i).color_Id & vbCrLf)
                 Else
                     fbxgrp(i).color_Id = white_id
                 End If
                 If fbxgrp(i).normal_name IsNot Nothing Then
                     fbx_bumped = 1
                     fbxgrp(i).normal_Id = load_fbx_texture(open_path, fbxgrp(i).normal_name, fbxgrp(i).name, tex_log_path)
-                    System.IO.File.AppendAllText(tex_log_path, "   normal_Id=" & fbxgrp(i).normal_Id & vbCrLf)
+                    test_log(tex_log_path, "   normal_Id=" & fbxgrp(i).normal_Id & vbCrLf)
                 Else
                     fbxgrp(i).normal_Id = 0
                 End If
@@ -899,7 +916,7 @@ Module mod_Exporter
             If MODEL_LOADED Then frmMain.m_show_fbx.Visible = True
 
         Catch ex As Exception
-            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "import_fbx_homebrew: " & ex.ToString())
+            test_write(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "import_fbx_homebrew: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
             remove_loaded_fbx()
         End Try
