@@ -27,7 +27,21 @@ Module modFBX
     Public t_fbx(0) As _grps
     Public FBX_Texture_path As String
     Public fbxgrp(0) As _grps
-    Public ctz As New cttools.norm_utilities
+    ' Created on first use. A New in the field initializer ran in this module's static
+    ' constructor, so touching any modFBX member (FBX_LOADED, fbxgrp) loaded the x86-only
+    ' cttools.dll, which fails in a 64-bit process.
+    Private _ctz As Object
+    Public ReadOnly Property ctz As cttools.norm_utilities
+        Get
+            If _ctz Is Nothing Then _ctz = New cttools.norm_utilities
+            Return DirectCast(_ctz, cttools.norm_utilities)
+        End Get
+    End Property
+    Private Function to_dvec4(ByVal v As FbxVector4) As dvec4
+        Dim r As dvec4
+        r.X = v.X : r.Y = v.Y : r.Z = v.Z : r.W = v.W
+        Return r
+    End Function
     Public FBX_LOADED As Boolean = False
     Public m_groups() As mgrp_
     Public fbx_uv2s(100000) As uv_
@@ -813,9 +827,9 @@ outahere:
         End If
         'get transform information -------------------------------------
         Dim fbx_matrix As New FbxXMatrix
-        fbxgrp(i).rotation = New FbxVector4
-        fbxgrp(i).translation = New FbxVector4
-        fbxgrp(i).scale = New FbxVector4
+        fbxgrp(i).rotation = New dvec4
+        fbxgrp(i).translation = New dvec4
+        fbxgrp(i).scale = New dvec4
         fbxgrp(i).scale.X = 1.0
         fbxgrp(i).scale.Y = 1.0
         fbxgrp(i).scale.Z = 1.0
@@ -838,9 +852,9 @@ outahere:
 
         Dim scaling = childnode.Scaling.GetValueAsDouble3
 
-        fbxgrp(i).rotation = childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).translation = childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).scale = childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet)
+        fbxgrp(i).rotation = to_dvec4(childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).translation = to_dvec4(childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).scale = to_dvec4(childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet))
         fbx_matrix.SetIdentity()
 
         Dim dr As New FbxVector4
@@ -852,9 +866,9 @@ outahere:
         childnode.GetDefaultR(dr)
         childnode.GetDefaultS(ds)
         childnode.GetDefaultT(dt)
-        fbxgrp(i).rotation = childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).translation = childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).scale = childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet)
+        fbxgrp(i).rotation = to_dvec4(childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).translation = to_dvec4(childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).scale = to_dvec4(childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet))
         Dim TnR As Double = 0
         Try
             TnR = Round(fbxgrp(i).rotation.X, 6) + Round(fbxgrp(i).rotation.Y, 6) + Round(fbxgrp(i).rotation.Z, 6) _
@@ -1002,9 +1016,9 @@ outahere:
         fbxgrp(i).name = childnode.NameOnly
         'get transform information -------------------------------------
         Dim fbx_matrix As New FbxXMatrix
-        fbxgrp(i).rotation = New FbxVector4
-        fbxgrp(i).translation = New FbxVector4
-        fbxgrp(i).scale = New FbxVector4
+        fbxgrp(i).rotation = New dvec4
+        fbxgrp(i).translation = New dvec4
+        fbxgrp(i).scale = New dvec4
         fbxgrp(i).scale.X = 1.0
         fbxgrp(i).scale.Y = 1.0
         fbxgrp(i).scale.Z = 1.0
@@ -1027,9 +1041,9 @@ outahere:
 
         Dim scaling = childnode.Scaling.GetValueAsDouble3
 
-        fbxgrp(i).rotation = childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).translation = childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).scale = childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet)
+        fbxgrp(i).rotation = to_dvec4(childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).translation = to_dvec4(childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).scale = to_dvec4(childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet))
         fbx_matrix.SetIdentity()
 
         Dim dr As New FbxVector4
@@ -1041,9 +1055,9 @@ outahere:
         childnode.GetDefaultR(dr)
         childnode.GetDefaultS(ds)
         childnode.GetDefaultT(dt)
-        fbxgrp(i).rotation = childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).translation = childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet)
-        fbxgrp(i).scale = childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet)
+        fbxgrp(i).rotation = to_dvec4(childnode.GetGeometricRotation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).translation = to_dvec4(childnode.GetGeometricTranslation(FbxNode.PivotSet.SourceSet))
+        fbxgrp(i).scale = to_dvec4(childnode.GetGeometricScaling(FbxNode.PivotSet.SourceSet))
         Dim TnR As Double = 0
         Try
             TnR = Round(fbxgrp(i).rotation.X, 6) + Round(fbxgrp(i).rotation.Y, 6) + Round(fbxgrp(i).rotation.Z, 6) _
@@ -1093,7 +1107,10 @@ outahere:
         fbxgrp(fbx_idx).startVertex_ = start_vertex : start_vertex += nVertices * 40
 
         ReDim fbxgrp(fbx_idx).cPoints(cp_cnt)
-        mesh.ControlPoints.CopyTo(fbxgrp(fbx_idx).cPoints, 0)
+        Dim ctrl_points = mesh.ControlPoints
+        For cpi = 0 To ctrl_points.Length - 1
+            fbxgrp(fbx_idx).cPoints(cpi) = to_dvec4(ctrl_points(cpi))
+        Next
         ReDim Preserve fbxgrp(fbx_idx).vertices(polycnt * 3)
         ReDim Preserve fbxgrp(fbx_idx).indices(polycnt * 3)
         Dim vertexId As Integer = 0
@@ -1122,7 +1139,7 @@ outahere:
                 Dim cp_index As Integer = Math.Abs(mesh.GetPolygonVertex(i, j))
                 If cp_index > max_cp_index Then max_cp_index = cp_index
                 'Debug.WriteLine(vertexId.ToString + " " + cp_index.ToString)
-                Dim vertex As FbxVector4 = fbxgrp(fbx_idx).cPoints(cp_index)
+                Dim vertex As dvec4 = fbxgrp(fbx_idx).cPoints(cp_index)
                 fbxgrp(fbx_idx).indices(vertexId).v1 = vertexId
                 '===============================================================================
                 'normals

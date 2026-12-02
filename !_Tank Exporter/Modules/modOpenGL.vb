@@ -123,7 +123,7 @@ Module modOpenGL
             Return
         End If
         pb1_hRC = Wgl.wglCreateContext(pb1_hDC)
-        If pb1_hRC.ToInt32 = 0 Then
+        If pb1_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context")
             Return
         End If
@@ -138,7 +138,7 @@ Module modOpenGL
             Return
         End If
         pb2_hRC = Wgl.wglCreateContext(pb2_hDC)
-        If pb2_hRC.ToInt32 = 0 Then
+        If pb2_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context 2")
             Return
         End If
@@ -153,7 +153,7 @@ Module modOpenGL
             Return
         End If
         pb3_hRC = Wgl.wglCreateContext(pb3_hDC)
-        If pb3_hRC.ToInt32 = 0 Then
+        If pb3_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context 3")
             Return
         End If
@@ -169,7 +169,7 @@ Module modOpenGL
             Return
         End If
         pb4_hRC = Wgl.wglCreateContext(pb4_hDC)
-        If pb4_hRC.ToInt32 = 0 Then
+        If pb4_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context 4")
             Return
         End If
@@ -184,7 +184,7 @@ Module modOpenGL
             Return
         End If
         pb5_hRC = Wgl.wglCreateContext(pb5_hDC)
-        If pb4_hRC.ToInt32 = 0 Then
+        If pb5_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context 4")
             Return
         End If
@@ -200,7 +200,7 @@ Module modOpenGL
             Return
         End If
         pb6_hRC = Wgl.wglCreateContext(pb6_hDC)
-        If pb6_hRC.ToInt32 = 0 Then
+        If pb6_hRC = IntPtr.Zero Then
             MessageBox.Show("Unable to get rendering context 6")
             Return
         End If

@@ -73,6 +73,10 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <OutDir>C:\!_Tank Exporter\!_Tank Exporter\</OutDir>
   </PropertyGroup>
+  <!-- x64: output goes to the VB project's x64\ folder; the VB project copies it from there for x64 builds. -->
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <OutDir>..\!_Tank Exporter\x64\</OutDir>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>

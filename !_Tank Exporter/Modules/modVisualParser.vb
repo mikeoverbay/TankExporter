@@ -53,9 +53,9 @@ Module modVisualParser
         Public type As Integer
         Public color As vColor_
         Public displayId As Integer
-        Public scale As FbxVector4
-        Public rotation As FbxVector4
-        Public translation As FbxVector4
+        Public scale As dvec4
+        Public rotation As dvec4
+        Public translation As dvec4
         Public removed As Boolean
         Public found As Boolean
         Public newItem As Boolean

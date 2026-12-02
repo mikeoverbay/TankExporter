@@ -4,8 +4,8 @@ Public Class frmModelInfo
     Const EM_SETTABSTOPS As Integer = &HCB
     Declare Function SendMessageA Lib "user32" (ByVal TBHandle As IntPtr, _
                                                ByVal EM_SETTABSTOPS As Integer, _
-                                               ByVal wParam As Integer, _
-                                               ByRef lParam As Integer) As Boolean
+                                               ByVal wParam As IntPtr, _
+                                               ByRef lParam As Integer) As IntPtr
 
     Dim MaxiPad As Integer
 
@@ -13,7 +13,7 @@ Public Class frmModelInfo
     Private Sub frmModelInfo_Load(sender As Object, e As EventArgs) Handles Me.Load
         Dim TabStop As Integer = 32 'Tab times 4
         Try
-            SendMessageA(infotb.Handle, EM_SETTABSTOPS, 1, TabStop)
+            SendMessageA(infotb.Handle, EM_SETTABSTOPS, New IntPtr(1), TabStop)
 
         Catch ex As Exception
 
