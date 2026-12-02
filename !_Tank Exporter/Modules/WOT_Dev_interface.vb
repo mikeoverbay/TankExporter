@@ -174,18 +174,21 @@ Module WOT_Dev_interface
         TankDataTable.AcceptChanges()
     End Sub
 
-    ' True when TheItemList.xml is missing or older than the newest vehicles*.pkg in the game.
+    ' True only on a fresh install (no TheItemList.xml yet) or when the game folder has changed
+    ' since the list was built. The game path the list was built from is saved in My.Settings.
     Public Function vehicle_list_is_stale() As Boolean
         Dim list_path As String = Path.Combine(Application.StartupPath, "resources", "XMLdata", "TheItemList.xml")
         If Not File.Exists(list_path) Then Return True
-        Dim pkg_dir As String = Path.Combine(My.Settings.game_path, "res", "packages")
-        If Not Directory.Exists(pkg_dir) Then Return False
-        Dim newest As DateTime = DateTime.MinValue
-        For Each f As String In Directory.GetFiles(pkg_dir, "vehicles*.pkg")
-            If File.GetLastWriteTime(f) > newest Then newest = File.GetLastWriteTime(f)
-        Next
-        Return newest > File.GetLastWriteTime(list_path)
+        ' An existing list with no saved path (settings are per exe location) is kept, not rebuilt.
+        If My.Settings.item_list_game_path = "" Then Return False
+        Return My.Settings.item_list_game_path <> My.Settings.game_path
     End Function
+
+    ' Call after the item list has been rebuilt, so the next start knows which game it was built for.
+    Public Sub save_item_list_game_path()
+        My.Settings.item_list_game_path = My.Settings.game_path
+        My.Settings.Save()
+    End Sub
 
     ' Description text for a tank tag (empty when the game has none).
     Public Function get_tank_description(ByVal tag As String) As String

@@ -86,21 +86,25 @@ Module modFBX
     End Sub
 
 
-    Public Sub import_FBX()
+    Public Sub import_FBX(Optional preset_path As String = "")
         'fbx import sub
         Dim j As UInt32 = 0
         Dim i As UInt32 = 0
         Dim start_index As Integer = 0
         Dim start_vertex As Integer = 0
 
-        frmMain.OpenFileDialog1.InitialDirectory = My.Settings.fbx_path
-        frmMain.OpenFileDialog1.Filter = "AutoDesk (*.FBX)|*.fbx"
-        frmMain.OpenFileDialog1.Title = "Import FBX..."
-        If frmMain.OpenFileDialog1.FileName = "OpenFileDialog1" Then
-            frmMain.OpenFileDialog1.FileName = ""
-        End If
-        If Not frmMain.OpenFileDialog1.ShowDialog = Forms.DialogResult.OK Then
-            Return
+        If preset_path = "" Then
+            frmMain.OpenFileDialog1.InitialDirectory = My.Settings.fbx_path
+            frmMain.OpenFileDialog1.Filter = "AutoDesk (*.FBX)|*.fbx"
+            frmMain.OpenFileDialog1.Title = "Import FBX..."
+            If frmMain.OpenFileDialog1.FileName = "OpenFileDialog1" Then
+                frmMain.OpenFileDialog1.FileName = ""
+            End If
+            If Not frmMain.OpenFileDialog1.ShowDialog = Forms.DialogResult.OK Then
+                Return
+            End If
+        Else
+            frmMain.OpenFileDialog1.FileName = preset_path
         End If
         frmComponentView.clear_fbx_list()
         frmReverseVertexWinding.clear_group_list()
@@ -206,14 +210,26 @@ Module modFBX
         pManager.Destroy()
         '        Try
         process_fbx_data()
-        For i = 1 To object_count - 1
-            tank_center_X += _object(i).center_x
-            tank_center_Y += _object(i).center_y
-            tank_center_Z += _object(i).center_z
+        ' Centre the view on the bounding box of the FBX vertices. This used to average
+        ' _object()/object_count, which belong to the tank loader and are 0 or stale for an FBX import.
+        Dim fbx_min_x As Single = Single.MaxValue, fbx_min_y As Single = Single.MaxValue, fbx_min_z As Single = Single.MaxValue
+        Dim fbx_max_x As Single = Single.MinValue, fbx_max_y As Single = Single.MinValue, fbx_max_z As Single = Single.MinValue
+        Dim fbx_vert_count As Integer = 0
+        For g = 1 To fbxgrp.Length - 1
+            If fbxgrp(g).vertices Is Nothing Then Continue For
+            For Each vtx In fbxgrp(g).vertices
+                If vtx Is Nothing Then Continue For
+                fbx_vert_count += 1
+                fbx_min_x = Math.Min(fbx_min_x, vtx.x) : fbx_max_x = Math.Max(fbx_max_x, vtx.x)
+                fbx_min_y = Math.Min(fbx_min_y, vtx.y) : fbx_max_y = Math.Max(fbx_max_y, vtx.y)
+                fbx_min_z = Math.Min(fbx_min_z, vtx.z) : fbx_max_z = Math.Max(fbx_max_z, vtx.z)
+            Next
         Next
-        tank_center_X /= object_count
-        tank_center_Y /= object_count
-        tank_center_Z /= object_count
+        If fbx_vert_count > 0 Then
+            tank_center_X = (fbx_min_x + fbx_max_x) / 2
+            tank_center_Y = (fbx_min_y + fbx_max_y) / 2
+            tank_center_Z = (fbx_min_z + fbx_max_z) / 2
+        End If
         look_point_x = tank_center_X
         look_point_y = tank_center_Y
         look_point_z = tank_center_Z
@@ -241,12 +257,9 @@ outofhere:
         LOADING_FBX = False ' so we dont read from the res_Mods folder
 
     End Sub
-    Public Sub import_primitives_FBX()
+    ' preset_path skips the file dialog (test hook --import-primitives-fbx).
+    Public Sub import_primitives_FBX(Optional preset_path As String = "")
         'fbx import sub
-        Dim j As UInt32 = 0
-        Dim i As UInt32 = 0
-        Dim start_index As Integer = 0
-        Dim start_vertex As Integer = 0
         Dim tfp As String = "C:\"
         If File.Exists(Temp_Storage + "\Fbx_Primi_in_folder.txt") Then
             tfp = File.ReadAllText(Temp_Storage + "\Fbx_Primi_in_folder.txt")
@@ -257,7 +270,9 @@ outofhere:
         If frmMain.OpenFileDialog1.FileName = "OpenFileDialog1" Then
             frmMain.OpenFileDialog1.FileName = ""
         End If
-        If Not frmMain.OpenFileDialog1.ShowDialog = Forms.DialogResult.OK Then
+        If preset_path <> "" Then
+            frmMain.OpenFileDialog1.FileName = preset_path
+        ElseIf Not frmMain.OpenFileDialog1.ShowDialog = Forms.DialogResult.OK Then
             If Not PRIMITIVES_MODE Then
                 frmMain.m_load_textures.Enabled = True
             End If
@@ -281,13 +296,35 @@ outofhere:
         frmMain.pb1.Visible = True
         Application.DoEvents()
 
+        ' Blender reads the file (modBlenderBridge.read_primitives_blender). The FBX SDK reader
+        ' (read_primitives_sdk) is kept for reference and the --dump-primitives comparison only.
+        Try
+            frmMain.info_Label.Text = "Reading the FBX with Blender..."
+            Application.DoEvents()
+            If Environment.GetCommandLineArgs().Contains("--primitives-sdk") Then   ' TEMP test hook (RELEASE BLOCKER)
+                read_primitives_sdk(frmMain.OpenFileDialog1.FileName)
+            Else
+                read_primitives_blender(frmMain.OpenFileDialog1.FileName)
+            End If
+        Catch ex As Exception
+            MsgBox(ex.Message, MsgBoxStyle.Exclamation, "FBX Load Error...")
+        End Try
+        finish_primitives_import()
+    End Sub
+
+    ' The original FBX SDK reader for Import Primitives FBX. Not used by the program any more (the SDK is
+    ' 32-bit only); kept so the Blender path can be compared against it. Returns the number of groups.
+    Public Function read_primitives_sdk(ByVal filename As String) As Integer
+        Dim i As UInt32 = 0
+        Dim start_index As Integer = 0
+        Dim start_vertex As Integer = 0
+        Dim tankComponentCount As Int32 = 0
         Dim pManager As FbxSdkManager
         Dim scene As FbxScene
         pManager = FbxSdkManager.Create
         scene = FbxScene.Create(pManager, "My Scene")
         Dim fileformat As Integer = Skill.FbxSDK.IO.FileFormat.FbxAscii
-        'Detect the file format of the file to be imported            
-        Dim filename = frmMain.OpenFileDialog1.FileName
+        'Detect the file format of the file to be imported
         If Not pManager.IOPluginRegistry.DetectFileFormat(filename, fileformat) Then
             ' Unrecognizable file format.
             ' Try to fall back to SDK's native file format (an FBX binary file).
@@ -300,14 +337,14 @@ outofhere:
         importer.FileFormat = fileformat    ' get file format
         Dim imp_status As Boolean = importer.Initialize(filename)
         If Not imp_status Then
-            MsgBox("Failed to open " + frmMain.OpenFileDialog1.FileName, MsgBoxStyle.Exclamation, "FBX Load Error...")
+            MsgBox("Failed to open " + filename, MsgBoxStyle.Exclamation, "FBX Load Error...")
             pManager.Destroy()
-            GoTo outofhere
+            Return 0
         End If
         If Not importer.IsFBX Then
-            MsgBox("Are you sure this is a FBX file? " + vbCrLf + frmMain.OpenFileDialog1.FileName, MsgBoxStyle.Exclamation, "FBX Load Error...")
+            MsgBox("Are you sure this is a FBX file? " + vbCrLf + filename, MsgBoxStyle.Exclamation, "FBX Load Error...")
             pManager.Destroy()
-            GoTo outofhere
+            Return 0
         End If
         importOptions.SetOption(Skill.FbxSDK.IO.FbxStreamOptionsFbx.MATERIAL, True)
         importOptions.SetOption(Skill.FbxSDK.IO.FbxStreamOptionsFbx.TEXTURE, True)
@@ -329,7 +366,6 @@ outofhere:
             If Not p.IsValid Then Exit While
         End While
 
-        Dim tankComponentCount As Int32 = 0
         Dim TboneCount As Int32 = 0
         'make room for the mesh data
         Dim cnt As Integer = 0
@@ -361,12 +397,17 @@ outofhere:
                 End If
             End If
         Next
-        'clean up 
+        'clean up
         importer.Destroy()
         rootnode.Destroy()
         pManager.Destroy()
+        LOADING_FBX = False
+        Return tankComponentCount
+    End Function
 
-outofhere:
+    ' Builds the display lists and menu state after the primitives FBX has been read into fbxgrp.
+    Private Sub finish_primitives_import()
+        Dim i As Integer
         frmMain.info_Label.Text = "Creating Display Lists"
         Application.DoEvents()
         frmComponentView.splitter.Panel1.Controls.Clear()
@@ -444,6 +485,10 @@ outofhere:
             lMaterials(i) = fbx_create_material(pManager, i) 'Material
             lTextures(i) = fbx_create_texture(pManager, i) 'Color Map
             lTextures_N(i) = fbx_create_texture_N(pManager, i) 'Normal Map
+            ' Link the textures to the material slots. Without these connections the FBX has the
+            ' texture objects but no material uses them, so readers (and our importer) find no textures.
+            lMaterials(i).FindProperty(FbxSurfaceMaterial.SDiffuse).ConnectSrcObject(lTextures(i), FbxConnectionType.ConnectionDefault)
+            lMaterials(i).FindProperty(FbxSurfaceMaterial.SNormalMap).ConnectSrcObject(lTextures_N(i), FbxConnectionType.ConnectionDefault)
         Next
         'make v materials
         For i = 0 To 5
@@ -636,6 +681,9 @@ outahere:
             lMaterials(i) = fbx_create_material(pManager, i) 'Material
             lTextures(i) = fbx_create_texture_primtive(pManager, i) 'Color Map
             lTextures_N(i) = fbx_create_texture_N_primitive(pManager, i) 'Normal Map
+            ' Link the textures to the material slots (see the mesh export above).
+            lMaterials(i).FindProperty(FbxSurfaceMaterial.SDiffuse).ConnectSrcObject(lTextures(i), FbxConnectionType.ConnectionDefault)
+            lMaterials(i).FindProperty(FbxSurfaceMaterial.SNormalMap).ConnectSrcObject(lTextures_N(i), FbxConnectionType.ConnectionDefault)
         Next
         'create manager and scene
         Dim scene As FbxScene
@@ -1276,12 +1324,17 @@ outahere:
             'move to right locations....
             ' Pass 1: place tagged meshes (have primitive_table property) directly
             ' into the slot matching their stored primitive_index.
+            ' A part duplicated in Blender or Max carries the original's tags. Only the first part
+            ' claiming a slot gets it; the copy is handled as a new, untagged part in pass 2,
+            ' instead of overwriting the original.
             For i = 1 To fbxgrp.Length - 1
                 If Not String.IsNullOrEmpty(fbxgrp(i).primitive_table) Then
                     Dim idx = fbxgrp(i).primitive_index  ' 1-based, set at export time
-                    If idx >= 1 AndAlso idx < t_fbx.Length Then
+                    If idx >= 1 AndAlso idx < t_fbx.Length AndAlso String.IsNullOrEmpty(t_fbx(idx).name) Then
                         move_fbx_entry(t_fbx(idx), fbxgrp(i), idx, i)
                         Debug.WriteLine("tagged: " & fbxgrp(i).name & " → slot " & idx)
+                    Else
+                        fbxgrp(i).primitive_table = Nothing   ' slot taken or out of range: place it in pass 2
                     End If
                 End If
             Next
@@ -1296,14 +1349,27 @@ outahere:
                 End If
             Next
 
-            Debug.WriteLine("--")
-            ' write back the sorted fbx entries.
+            ' Untagged meshes are appended after the tagged ones, in their original order.
             For i = 1 To fbxgrp.Length - 1
-                move_fbx_entry(fbxgrp(i), t_fbx(i), last, i)
-                Dim tn = fbxgrp(i).name.Split("~")
-                frmComponentView.add_to_fbx_list(i, Path.GetFileNameWithoutExtension(tn(0)))
-                frmReverseVertexWinding.add_to_fbx_list(i, Path.GetFileNameWithoutExtension(tn(0)))
-                Debug.WriteLine(fbxgrp(i).name)
+                If String.IsNullOrEmpty(fbxgrp(i).primitive_table) AndAlso Not String.IsNullOrEmpty(fbxgrp(i).name) AndAlso last < t_fbx.Length Then
+                    move_fbx_entry(t_fbx(last), fbxgrp(i), last, i)
+                    last += 1
+                End If
+            Next
+
+            Debug.WriteLine("--")
+            ' write back the sorted fbx entries. Only slots that were filled get copied back;
+            ' empty slots were previously copied over real data and caused the null reference.
+            For i = 1 To fbxgrp.Length - 1
+                If Not String.IsNullOrEmpty(t_fbx(i).name) Then
+                    move_fbx_entry(fbxgrp(i), t_fbx(i), i, i)
+                    Dim tn = fbxgrp(i).name.Split("~")
+                    frmComponentView.add_to_fbx_list(i, Path.GetFileNameWithoutExtension(tn(0)))
+                    frmReverseVertexWinding.add_to_fbx_list(i, Path.GetFileNameWithoutExtension(tn(0)))
+                    Debug.WriteLine(fbxgrp(i).name)
+                Else
+                    fbxgrp(i) = New _grps
+                End If
             Next
             Debug.WriteLine("--")
 
@@ -1312,6 +1378,7 @@ outahere:
 
             GC.Collect()
         Catch ex As Exception
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "process_fbx_data: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
             Return
         End Try
@@ -1319,6 +1386,7 @@ outahere:
             get_component_index() 'build indexing table
 
         Catch ex As Exception
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "get_component_index: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
 
         End Try
@@ -1361,7 +1429,7 @@ outahere:
             Array.Copy(fbx_out.vertColor, fbx_in.vertColor, fbx_out.vertColor.Length)
         End If
         If fbx_out.weight0 IsNot Nothing Then
-            ReDim fbx_in.weight0(fbx_out.vertColor.Length - 1)
+            ReDim fbx_in.weight0(fbx_out.weight0.Length - 1)
             Array.Copy(fbx_out.weight0, fbx_in.weight0, fbx_out.weight0.Length)
         End If
 
@@ -1482,7 +1550,7 @@ outahere:
                 m_groups(1).m_type = 1
                 ar = fbxgrp(i).name.Split("~")
                 m_groups(1).f_name(ct) = "vehicles\" + ar(0)
-                If ar.Length > 1 Then
+                If ar.Length > 2 Then   ' was > 1, which crashed on a name with a single "~"
                     m_groups(1).group_list(ct) = ar(2)
                     m_groups(1).section_names(ct) = ar(0)
                 Else
@@ -1536,9 +1604,10 @@ outahere:
         'now we will load the model from the package files
         For i = 1 To 4
             Dim kk As Integer = 0
-            For j = 0 To m_groups(i).f_name.Length
+            For j = 0 To m_groups(i).f_name.Length - 1
                 file_name = ""
-                If m_groups(i).f_name(j).Contains("\l\") Then
+                ' The importer restores exported "\l\" names to "\lod0\" (readMeshdata), so accept either.
+                If m_groups(i).f_name(j).Contains("\lod0\") OrElse m_groups(i).f_name(j).Contains("\l\") Then
                     file_name = m_groups(i).f_name(j).Replace(".primitives_processed", ".model") 'assuming (0) has the correct name.
                     kk = j
                     Exit For
@@ -1854,7 +1923,8 @@ outahere:
 
     Public Sub make_fbx_display_lists(ByVal cnt As Integer, ByVal jj As Integer)
         Gl.glBegin(Gl.GL_TRIANGLES)
-        For z As UInt32 = 0 To (cnt) - 1
+        ' Signed loop: an empty group has cnt = 0, and 0 - 1 overflowed a UInt32 bound.
+        For z As Integer = 0 To cnt - 1
             make_triangle(jj, fbxgrp(jj).indices(z).v1)
             make_triangle(jj, fbxgrp(jj).indices(z).v2)
             make_triangle(jj, fbxgrp(jj).indices(z).v3)
@@ -3088,7 +3158,7 @@ outahere:
         Return p
     End Function
 
-    Private Function unpackNormal(ByVal packed As UInt32, type As Boolean) As vect3Norm
+    Public Function unpackNormal(ByVal packed As UInt32, type As Boolean) As vect3Norm
         If type Then
             Return unpackNormal_8_8_8(packed)
         End If

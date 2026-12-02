@@ -158,6 +158,11 @@ Public Class frmMain
         End Using
     End Function
     Sub ShowUpdateMessage()
+#If DEBUG Then
+        ' RELEASE BLOCKER: temporary. Debug builds (IDE runs and automated test runs) never prompt
+        ' to update. Remove/verify this before any release build or MSI.
+        Return
+#End If
         ' Show a message box with Yes/No options
         Dim result As DialogResult = MessageBox.Show("New update available. Do you want to update?", "Update Available", MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2)
 
@@ -810,7 +815,9 @@ done:
             frmXMLbuilder.Show()
             frmXMLbuilder.go_btn.PerformClick()
             frmXMLbuilder.Hide()
+            save_item_list_game_path()
         End If
+        If My.Settings.item_list_game_path = "" Then save_item_list_game_path()
         ' Tank names, tiers and classes come from the game's own files. No API.
         load_tank_info_from_game()
 
@@ -6050,8 +6057,8 @@ fuckit:
                 frmComponents.Location = Me.Location + New Point(200, 200)
             End If
             '-------------------------------------------------------
-            ' SHOW FORM
-            Dim results = frmComponents.ShowDialog(Me)
+            ' SHOW FORM (the --export-test hook takes the default selection without asking)
+            If Not export_test_running Then frmComponents.ShowDialog(Me)
             If Not WORKING Then
                 Return False
             End If
@@ -8472,6 +8479,8 @@ fuckit:
         loaded_from_resmods = False
     End Sub
 
+    Private import_primitives_preset As String = ""   ' TEMP test hook (RELEASE BLOCKER): --import-primitives-fbx
+
     Private Sub m_import_primitives_fbx_Click(sender As Object, e As EventArgs) Handles m_import_primitives_fbx.Click
         PRIMITIVES_MODE = False
         MM.Enabled = False
@@ -8480,7 +8489,7 @@ fuckit:
         'info_Label.Parent = pb1
         info_Label.Text = "Select Tank to import...."
         info_Label.Visible = True
-        import_primitives_FBX()
+        import_primitives_FBX(import_primitives_preset)
         info_Label.Visible = False
         'info_Label.Parent = Me
         MM.Enabled = True
@@ -8565,7 +8574,7 @@ fuckit:
                     Application.DoEvents()
                     file_name = tnode.Tag
                     export_fbx_textures(False, 0)
-                    export_fbx()
+                    export_fbx_with_blender(SaveFileDialog1.FileName)   ' Blender writes the FBX (modBlenderBridge)
                     If EXPORT_CAMOUFLAGE Then
                         export_camo()
                     End If
@@ -9755,7 +9764,8 @@ outta_here:
 
 
     Private Sub m_2013_fbx_Click(sender As Object, e As EventArgs) Handles m_2013_fbx.Click
-        export_aspose_fbx()
+        ' Blender writes the FBX (modBlenderBridge). export_aspose_fbx is kept but no longer used.
+        export_fbx_blender_gui()
     End Sub
 
     ' Function to open a web page
@@ -9821,6 +9831,75 @@ outta_here:
         If arg_index >= 0 AndAlso arg_index + 1 < args.Length Then
             load_primitive_file(args(arg_index + 1))
         End If
+        ' TEMP debug hook: --import-fbx <path> runs the FBX import without the dialog and
+        ' writes any exception with its full stack trace to fbx_import_error.txt in Temp.
+        Dim fbx_index = Array.IndexOf(args, "--import-fbx")
+        If fbx_index >= 0 AndAlso fbx_index + 1 < args.Length Then
+            Try
+                import_fbx_homebrew(args(fbx_index + 1))
+            Catch ex As Exception
+                IO.File.WriteAllText(IO.Path.Combine(IO.Path.GetTempPath(), "fbx_import_error.txt"), ex.ToString())
+            End Try
+        End If
+        ' TEMP test hook (RELEASE BLOCKER): --import-primitives-fbx <path> runs File > Import Primitives FBX
+        ' on that file without the dialog; errors go to fbx_import_error.txt in Temp.
+        Dim prim_index = Array.IndexOf(args, "--import-primitives-fbx")
+        If prim_index >= 0 AndAlso prim_index + 1 < args.Length Then
+            Try
+                import_primitives_preset = args(prim_index + 1)
+                m_import_primitives_fbx_Click(Nothing, Nothing)
+            Catch ex As Exception
+                IO.File.WriteAllText(IO.Path.Combine(IO.Path.GetTempPath(), "fbx_import_error.txt"), ex.ToString())
+            Finally
+                import_primitives_preset = ""
+            End Try
+        End If
+        ' TEMP test hook (RELEASE BLOCKER): --export-test <tank name> <folder> loads the tank and writes it
+        ' with both exporters, to <folder>\aspose\<tank>.fbx and <folder>\blender\<tank>.fbx, then
+        ' writes <folder>\export_test_done.txt ("ok" or the error).
+        Dim export_index = Array.IndexOf(args, "--export-test")
+        If export_index >= 0 AndAlso export_index + 2 < args.Length Then
+            Dim done_path = IO.Path.Combine(args(export_index + 2), "export_test_done.txt")
+            Try
+                run_export_test(args(export_index + 1), args(export_index + 2))
+                IO.File.WriteAllText(done_path, "ok")
+            Catch ex As Exception
+                IO.File.WriteAllText(done_path, ex.ToString())
+            End Try
+        End If
+    End Sub
+
+    Private export_test_running As Boolean = False   ' TEMP test hook (RELEASE BLOCKER)
+
+    Private Sub run_export_test(tank As String, folder As String)
+        export_test_running = True
+        Dim found As TreeNode = Nothing
+        For Each tp As TabPage In TC1.TabPages
+            For Each test_tv As TreeView In tp.Controls.OfType(Of TreeView)()
+                For Each n As TreeNode In test_tv.Nodes
+                    If n.Text = tank OrElse get_shortname(n).Split(":")(0) = tank Then found = n : Exit For
+                Next
+                If found IsNot Nothing Then Exit For
+            Next
+            If found IsNot Nothing Then Exit For
+        Next
+        If found Is Nothing Then Throw New Exception("Tank not found in the list: " & tank)
+
+        file_name = found.Tag
+        tank_label.Text = get_shortname(found).Split(":")(0)
+        m_load_Click(Nothing, Nothing)
+        If Not MODEL_LOADED Then Throw New Exception("The tank did not load: " & tank)
+
+        Dim aspose_path = IO.Path.Combine(folder, "aspose", tank & ".fbx")
+        IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(aspose_path))
+        My.Settings.fbx_path = aspose_path
+        export_aspose_fbx(aspose_path)
+
+        Dim blender_path = IO.Path.Combine(folder, "blender", tank & ".fbx")
+        IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(blender_path))
+        My.Settings.fbx_path = blender_path
+        export_fbx_textures(False, 0)
+        export_fbx_with_blender(blender_path, FBX_Texture_path)
     End Sub
 
     Private Sub check_blender_install()

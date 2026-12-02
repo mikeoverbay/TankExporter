@@ -400,6 +400,16 @@
     <Compile Include="Modules\get_glTF.vb" />
     <Compile Include="Modules\modBlender.vb" />
     <Compile Include="Modules\modTankDiag.vb" />
+    <Compile Include="Modules\modBlenderBridge.vb" />
+    <None Include="resources\blender\_blender_runner.py">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="resources\blender\_blender_importer.py">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="resources\blender\_blender_fbx_reader.py">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <Compile Include="Modules\modBloom.vb" />
     <Compile Include="Modules\mod_DDS_loader.vb" />
     <Compile Include="Modules\mod_Exporter.vb" />

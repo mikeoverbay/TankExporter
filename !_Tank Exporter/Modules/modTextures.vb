@@ -1991,9 +1991,12 @@ skip_hd:
         texID = Ilu.iluGenImage() ' /* Generation of one image name */
         Il.ilBindImage(texID) '; /* Binding of image name */
         Dim success = Il.ilGetError
-        Il.ilLoad(Il.IL_PNG, fs)
+        ' Trust ilLoad's result. DevIL can load an image fine and still leave a non-fatal
+        ' error code behind (e.g. IL_FILE_READ_ERROR on some exported PNGs), which used to
+        ' throw away textures that had loaded correctly.
+        Dim loaded As Boolean = Il.ilLoad(Il.IL_PNG, fs)
         success = Il.ilGetError
-        If success = Il.IL_NO_ERROR Then
+        If loaded Then
             'Ilu.iluFlipImage()
             Ilu.iluMirror()
             Dim width As Integer = Il.ilGetInteger(Il.IL_IMAGE_WIDTH)

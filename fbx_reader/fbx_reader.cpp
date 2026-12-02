@@ -680,7 +680,10 @@ static bool sample_layer(const LayerElem& le, int ctrl_idx, int pv_idx, double* 
     // Previously it fell through to ByPolygonVertex, reading pv_idx into a
     // 1-element array and returning false → UV sampled as 0 → dedup collapsed
     // too many vertices → wrong (too-low) vert count for meshes with AllSame UV.
-    if (le.mapping == "ByControlPoint") {
+    // "ByVertice" / "ByVertex" are the FBX names Aspose.3D (and the FBX SDK) actually write for
+    // per-control-point data. Only "ByControlPoint" was handled, so Aspose files were sampled
+    // by polygon-vertex index: UVs, normals and bone colours came from the wrong vertices.
+    if (le.mapping == "ByControlPoint" || le.mapping == "ByVertice" || le.mapping == "ByVertex") {
         idx = ctrl_idx;
     }
     else if (le.mapping == "AllSame") {
@@ -1076,8 +1079,10 @@ static bool extract_scene(FbxNode& root, FbxSceneData& scene) {
         }
         else if (obj.name == "Texture") {
             // Look for RelativeFilename or Filename node
+            // Aspose.3D writes RelativeFilename as an EMPTY string and the real name in FileName,
+            // so only use RelativeFilename when it actually holds a name.
             const FbxNode* fn = find_child(obj, "RelativeFilename");
-            if (!fn) fn = find_child(obj, "FileName");
+            if (!fn || fn->props.empty() || fn->props[0].str.empty()) fn = find_child(obj, "FileName");
             if (fn && !fn->props.empty())
                 tex_map[obj_id] = fn->props[0].str;
         }

@@ -28,9 +28,9 @@ Public Class frmFBX
         End If
         If PRIMITIVES_MODE Then
             export_primitive_fbx_textures() 'export all textures
-            modFBX.export_primitives_fbx()
+            export_fbx_with_blender(My.Settings.fbx_path)   ' primitive-loaded tanks also go through Blender
         Else
-            modFBX.export_fbx()
+            export_fbx_with_blender(My.Settings.fbx_path)   ' Blender writes the FBX (see modBlenderBridge)
         End If
 
         Start_Export_btn.Enabled = True

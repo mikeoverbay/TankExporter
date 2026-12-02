@@ -117,7 +117,9 @@ Module mod_Exporter
     End Function
     ' ─────────────────────────────────────────────────────────────────────────
     Public EXPORT_TYPE As Integer = 1
-    Public Sub export_aspose_fbx()
+    ' No longer used by the program (Blender writes the FBX: modBlenderBridge.export_fbx_blender_gui).
+    ' Kept for reference and for the --export-test comparison; preset_path skips the save dialog.
+    Public Sub export_aspose_fbx(Optional preset_path As String = "")
         Dim normals() As Aspose.ThreeD.Utilities.Vector4
         Dim uvs() As Aspose.ThreeD.Utilities.Vector4
         Dim ar() As String
@@ -161,11 +163,13 @@ Module mod_Exporter
         frmMain.SaveFileDialog1.RestoreDirectory = True
 
 
-        Dim result = frmMain.SaveFileDialog1.ShowDialog
-        Dim out_path = frmMain.SaveFileDialog1.FileName
-
-        If Not result = DialogResult.OK Then
-            Return
+        Dim out_path As String = preset_path
+        If out_path = "" Then
+            Dim result = frmMain.SaveFileDialog1.ShowDialog
+            out_path = frmMain.SaveFileDialog1.FileName
+            If Not result = DialogResult.OK Then
+                Return
+            End If
         End If
         My.Settings.fbx_path = out_path
 
@@ -503,14 +507,192 @@ Module mod_Exporter
     End Sub
 
 
-    Public Sub import_fbx_homebrew()
-        frmMain.OpenFileDialog1.Filter = "FBX|*.fbx"
-        frmMain.OpenFileDialog1.Title = "Open FBX.."
-        frmMain.OpenFileDialog1.FileName = My.Settings.fbx_path
-        If My.Settings.fbx_path.Length = 0 Then My.Settings.fbx_path = "C:\"
-        frmMain.OpenFileDialog1.InitialDirectory = Path.GetDirectoryName(My.Settings.fbx_path)
-        If frmMain.OpenFileDialog1.ShowDialog = DialogResult.Cancel Then Return
-        My.Settings.fbx_path = frmMain.OpenFileDialog1.FileName
+    ' ── FBX reading layer ──────────────────────────────────────────────────────
+    ' One mesh as read from an FBX, in exactly the layout fbx_reader.dll returns.
+    ' Two backends fill it: the DLL (read_fbx_meshes_dll) and Blender
+    ' (modBlenderBridge.read_fbx_meshes_blender, script resources\blender\_blender_fbx_reader.py).
+    ' import_fbx_homebrew consumes it, so both backends go through the same import code.
+    Public Class FbxMeshData
+        Public name As String = ""
+        Public primitive_table As String = ""
+        Public primitive_index As Integer = -1
+        Public diffuse As String = ""
+        Public normal As String = ""
+        Public has_uv2 As Integer
+        Public color_ch As Integer
+        Public verts() As FbxVertex_Native = New FbxVertex_Native() {}
+        Public faces() As FbxFace_Native = New FbxFace_Native() {}
+        Public matrix() As Double        ' 16 doubles, column-major; Nothing when absent
+        Public parent As String = ""     ' parent object name; "" for a top-level mesh (Blender reader only)
+        Public cp_count As Integer       ' highest control point used + 1 (Blender reader only)
+    End Class
+
+    Public Function read_fbx_meshes_dll(open_path As String) As List(Of FbxMeshData)
+        Dim list As New List(Of FbxMeshData)
+        Dim h As IntPtr = fbx_load(open_path)
+        If h = IntPtr.Zero Then Throw New Exception("fbx_reader.dll could not parse: " & open_path)
+        Try
+            Dim n = fbx_mesh_count(h)
+            For i = 0 To n - 1
+                Dim m As New FbxMeshData
+                m.name = If(Marshal.PtrToStringAnsi(fbx_mesh_name(h, i)), "")
+                m.primitive_table = If(Marshal.PtrToStringAnsi(fbx_mesh_primitive_table(h, i)), "")
+                m.primitive_index = fbx_mesh_primitive_index(h, i)
+                m.diffuse = If(Marshal.PtrToStringAnsi(fbx_mesh_diffuse(h, i)), "")
+                m.normal = If(Marshal.PtrToStringAnsi(fbx_mesh_normal_tex(h, i)), "")
+                m.has_uv2 = fbx_mesh_has_uv2(h, i)
+                m.color_ch = fbx_mesh_color_ch(h, i)
+                Dim vc = fbx_mesh_vert_count(h, i)
+                Dim fc = fbx_mesh_face_count(h, i)
+                If vc > 0 Then
+                    ReDim m.verts(vc - 1)
+                    Dim pin = GCHandle.Alloc(m.verts, GCHandleType.Pinned)
+                    fbx_mesh_get_verts(h, i, pin.AddrOfPinnedObject())
+                    pin.Free()
+                End If
+                If fc > 0 Then
+                    ReDim m.faces(fc - 1)
+                    Dim pin = GCHandle.Alloc(m.faces, GCHandleType.Pinned)
+                    fbx_mesh_get_faces(h, i, pin.AddrOfPinnedObject())
+                    pin.Free()
+                End If
+                Dim pMat As IntPtr = fbx_mesh_matrix(h, i)
+                If pMat <> IntPtr.Zero Then
+                    m.matrix = New Double(15) {}
+                    Marshal.Copy(pMat, m.matrix, 0, 16)
+                End If
+                list.Add(m)
+            Next
+        Finally
+            fbx_free(h)
+        End Try
+        Return list
+    End Function
+
+    ' Reads with the configured backend. Blender problems fall back to the DLL so older
+    ' models keep loading; the reason is written to %TEMP%\tank_blender_import.log.
+    ' The program reads FBX files through Blender only. fbx_reader.dll (read_fbx_meshes_dll) is kept
+    ' for reference and the --dump-fbx comparison, but is never used as a fallback: a Blender failure
+    ' is reported to the user instead of silently giving a different result.
+    Public Function read_fbx_meshes(open_path As String) As List(Of FbxMeshData)
+        Return read_fbx_meshes_blender(open_path)
+    End Function
+
+    ' Writes everything a backend returned to a text file, for comparing backends.
+    ' Floats use round-trip ("R") format so equal values print identically.
+    Public Sub dump_fbx_meshes(meshes As List(Of FbxMeshData), open_path As String, out_path As String)
+        Dim inv = Globalization.CultureInfo.InvariantCulture
+        Dim r = Function(s As Single) s.ToString("R", inv)
+        Using w As New StreamWriter(out_path, False)
+            For Each m In meshes.OrderBy(Function(x) x.name, StringComparer.Ordinal)
+                w.WriteLine("MESH " & m.name)
+                w.WriteLine("table " & m.primitive_table)
+                w.WriteLine("index " & m.primitive_index.ToString(inv))
+                w.WriteLine("diffuse " & If(m.diffuse = "", "", resolve_fbx_texture(open_path, m.diffuse, m.name).ToLowerInvariant()))
+                w.WriteLine("normal " & If(m.normal = "", "", resolve_fbx_texture(open_path, m.normal, m.name).ToLowerInvariant()))
+                w.WriteLine("has_uv2 " & m.has_uv2.ToString(inv) & " color_ch " & m.color_ch.ToString(inv))
+                w.WriteLine("matrix " & If(m.matrix Is Nothing, "none", String.Join(" ", m.matrix.Select(Function(d) d.ToString("R", inv)))))
+                w.WriteLine("counts verts " & m.verts.Length.ToString(inv) & " faces " & m.faces.Length.ToString(inv))
+                For Each v In m.verts
+                    w.WriteLine("v " & String.Join(" ", {r(v.x), r(v.y), r(v.z), r(v.nx), r(v.ny), r(v.nz), r(v.u), r(v.v), r(v.u2), r(v.v2)}) &
+                                " " & String.Join(" ", New String() {v.index_1.ToString(inv), v.index_2.ToString(inv), v.index_3.ToString(inv), v.index_4.ToString(inv),
+                                                                     v.weight_1.ToString(inv), v.weight_2.ToString(inv), v.weight_3.ToString(inv), v.weight_4.ToString(inv)}))
+                Next
+                For Each f In m.faces
+                    w.WriteLine("f " & f.v1.ToString(inv) & " " & f.v2.ToString(inv) & " " & f.v3.ToString(inv))
+                Next
+            Next
+        End Using
+    End Sub
+
+    ' Finds a texture named inside an FBX. The FBX usually stores a bare file name (e.g. "T92_hull_01_AM_hd.png").
+    ' The Aspose export writes the files to "<fbx folder>\<tank name>\"; TEPY writes "<fbx name>_textures\" (.dds).
+    ' Search order: exact name before swapped extension; within that, the FBX folder, folders named after the
+    ' FBX, any subfolder named in the mesh's game path (e.g. "A38_T92"), then the other subfolders one level down.
+    Private Function resolve_fbx_texture(ByVal open_path As String, ByVal name As String, Optional ByVal mesh_name As String = "") As String
+        Dim found = fbx_texture_candidates(open_path, name, mesh_name)
+        If found.Count > 0 Then Return found(0)
+        Return Path.Combine(Path.GetDirectoryName(open_path), name.Replace("..", ""))   ' not found anywhere: same as before
+    End Function
+
+    ' Loads the first candidate texture that actually loads. A file can exist but still fail
+    ' (e.g. a PNG cut short by an interrupted export), so later candidates such as the same
+    ' texture as .dds are tried next. Returns 0 when nothing loads.
+    Private Function load_fbx_texture(ByVal open_path As String, ByVal name As String, ByVal mesh_name As String, ByVal log_path As String) As Integer
+        For Each c In fbx_texture_candidates(open_path, name, mesh_name)
+            Dim id As Integer = CInt(get_fbx_texture(c))
+            Try
+                File.AppendAllText(log_path, "   tried " & c & " -> id " & id & vbCrLf)
+            Catch
+            End Try
+            If id > 0 Then Return id
+        Next
+        Return 0
+    End Function
+
+    ' Every existing file the texture name could refer to, best match first.
+    Private Function fbx_texture_candidates(ByVal open_path As String, ByVal name As String, Optional ByVal mesh_name As String = "") As List(Of String)
+        Dim found As New List(Of String)
+        Dim fbx_dir As String = Path.GetDirectoryName(open_path)
+        Dim fbx_base As String = Path.GetFileNameWithoutExtension(open_path)
+        Dim clean As String = name.Replace("..", "")
+        Dim original As String = Path.Combine(fbx_dir, clean)
+        If File.Exists(original) Then found.Add(original)
+        Dim bare As String = Path.GetFileName(clean)
+
+        Dim folders As New List(Of String) From {fbx_dir, Path.Combine(fbx_dir, fbx_base), Path.Combine(fbx_dir, fbx_base & "_textures")}
+        Dim subs As String() = {}
+        Try
+            subs = Directory.GetDirectories(fbx_dir)
+        Catch
+        End Try
+        Dim parts As String() = If(mesh_name, "").Split({"\"c, "/"c, "~"c}, StringSplitOptions.RemoveEmptyEntries)
+        For Each s In subs   ' subfolders named in the mesh's game path first
+            If parts.Any(Function(p) String.Equals(p, Path.GetFileName(s), StringComparison.OrdinalIgnoreCase)) Then folders.Add(s)
+        Next
+        For Each s In subs
+            If Not folders.Contains(s) Then folders.Add(s)
+        Next
+
+        For Each n In {bare, Path.ChangeExtension(bare, ".png"), Path.ChangeExtension(bare, ".dds")}
+            For Each folder In folders
+                Dim c As String = Path.Combine(folder, n)
+                If File.Exists(c) AndAlso Not found.Contains(c, StringComparer.OrdinalIgnoreCase) Then found.Add(c)
+            Next
+        Next
+        Return found
+    End Function
+
+    ' Brings every part-name format Tank Exporter has written since 2018 to the current one, so files
+    ' people built from old exports keep loading:
+    '   2018 (87ceb6a):     vehicles\american\A38_T92\normal\lod0\Hull.primitives_processed~11~5
+    '   Jun 2019 (f461728): american\A38_T92\normal\lod0\Hull.primitives_processed~11~5  (also "primitives~")
+    '   Aug 2019 (f4e3109) to now: american\A38_T92\normal\l\Hull.pri~11~5
+    ' plus "/" separators from other tools. get_component_index puts "vehicles\" in front itself, so a
+    ' 2018 name would otherwise become "vehicles\vehicles\...". Names without a "~" slot (new parts the
+    ' user added) are left alone.
+    Public Function normalize_part_name(ByVal name As String) As String
+        If String.IsNullOrEmpty(name) Then Return name
+        Dim n As String = name.Replace("/", "\")
+        If Not n.Contains("~") Then Return n
+        If n.StartsWith("vehicles\", StringComparison.OrdinalIgnoreCase) Then n = n.Substring("vehicles\".Length)
+        n = n.Replace("\lod0\", "\l\")
+        n = Text.RegularExpressions.Regex.Replace(n, "\.primitives(_processed)?~", ".pri~", Text.RegularExpressions.RegexOptions.IgnoreCase)
+        Return n
+    End Function
+
+    Public Sub import_fbx_homebrew(Optional preset_path As String = "")
+        If preset_path = "" Then
+            frmMain.OpenFileDialog1.Filter = "FBX|*.fbx"
+            frmMain.OpenFileDialog1.Title = "Open FBX.."
+            frmMain.OpenFileDialog1.FileName = My.Settings.fbx_path
+            If My.Settings.fbx_path.Length = 0 Then My.Settings.fbx_path = "C:\"
+            frmMain.OpenFileDialog1.InitialDirectory = Path.GetDirectoryName(My.Settings.fbx_path)
+            If frmMain.OpenFileDialog1.ShowDialog = DialogResult.Cancel Then Return
+            My.Settings.fbx_path = frmMain.OpenFileDialog1.FileName
+        Else
+            My.Settings.fbx_path = preset_path   ' command-line test hook: skip the dialog
+        End If
         My.Settings.Save()
 
         Dim open_path = My.Settings.fbx_path
@@ -520,19 +702,13 @@ Module mod_Exporter
         remove_loaded_fbx()
         frmMain.info_Label.Visible = True
 
-        Dim hScene As IntPtr = IntPtr.Zero
-
         Try
             frmMain.info_Label.Text = "loading FBX: " & open_path
             Application.DoEvents()
 
-            ' ── load file via DLL ────────────────────────────────────────────
-            hScene = fbx_load(open_path)
-            If hScene = IntPtr.Zero Then
-                Throw New Exception("fbx_reader.dll could not parse: " & open_path)
-            End If
-
-            Dim meshCount = fbx_mesh_count(hScene)
+            ' ── read the file through Blender ────────────────────────────────
+            Dim meshes As List(Of FbxMeshData) = read_fbx_meshes(open_path)
+            Dim meshCount = meshes.Count
             If meshCount = 0 Then Throw New Exception("No meshes found in FBX file.")
 
             ' fbxgrp / _group are 1-based; index 0 is unused
@@ -545,7 +721,8 @@ Module mod_Exporter
                 Application.DoEvents()
 
                 ' ── name & flags ─────────────────────────────────────────────
-                Dim meshName = Marshal.PtrToStringAnsi(fbx_mesh_name(hScene, i))
+                Dim md As FbxMeshData = meshes(i)
+                Dim meshName = normalize_part_name(md.name)
                 fbxgrp(item).name = meshName
                 fbxgrp(item).is_new_model = Not meshName.ToLower.Contains("~")
                 _group(item).name = meshName
@@ -557,21 +734,21 @@ Module mod_Exporter
                 ' primitive_index  = the 1-based _group() slot index at export time.
                 ' Both are "" / -1 on older FBX files that pre-date this feature;
                 ' process_fbx_data() falls back to the ~ name convention in that case.
-                Dim rawTable = Marshal.PtrToStringAnsi(fbx_mesh_primitive_table(hScene, i))
+                Dim rawTable = md.primitive_table
                 fbxgrp(item).primitive_table = If(String.IsNullOrEmpty(rawTable), Nothing, rawTable)
-                fbxgrp(item).primitive_index = fbx_mesh_primitive_index(hScene, i)
+                fbxgrp(item).primitive_index = md.primitive_index
 
                 ' ── texture filenames ─────────────────────────────────────────
-                fbxgrp(item).color_name = Marshal.PtrToStringAnsi(fbx_mesh_diffuse(hScene, i))
-                fbxgrp(item).normal_name = Marshal.PtrToStringAnsi(fbx_mesh_normal_tex(hScene, i))
+                fbxgrp(item).color_name = md.diffuse
+                fbxgrp(item).normal_name = md.normal
                 If String.IsNullOrEmpty(fbxgrp(item).color_name) Then fbxgrp(item).color_name = Nothing
                 If String.IsNullOrEmpty(fbxgrp(item).normal_name) Then fbxgrp(item).normal_name = Nothing
                 _group(item).color_name = fbxgrp(item).color_name
                 _group(item).normal_name = fbxgrp(item).normal_name
 
                 ' ── vertex data ───────────────────────────────────────────────
-                Dim vc = fbx_mesh_vert_count(hScene, i)
-                Dim fc = fbx_mesh_face_count(hScene, i)
+                Dim vc = md.verts.Length
+                Dim fc = md.faces.Length
                 fbxgrp(item).nVertices_ = vc
                 fbxgrp(item).nPrimitives_ = fc
                 Debug.WriteLine("vc " + vc.ToString)
@@ -580,21 +757,17 @@ Module mod_Exporter
                 '   0 channels → 32  (pos+normal+UV0)
                 '   1 channel  → 37  (+ bone indices)
                 '   2 channels → 40  (+ bone indices + weights)
-                Dim colorCh = fbx_mesh_color_ch(hScene, i)
+                Dim colorCh = md.color_ch
                 fbxgrp(item).has_color = If(colorCh > 0, 1, 0)
-                fbxgrp(item).has_uv2 = fbx_mesh_has_uv2(hScene, i)
+                fbxgrp(item).has_uv2 = md.has_uv2
                 Select Case colorCh
                     Case 1 : fbxgrp(item).stride = 37
                     Case 2 : fbxgrp(item).stride = 40
                     Case Else : fbxgrp(item).stride = 32
                 End Select
 
-                ' ── copy vertices from DLL into managed array ─────────────────
-                ' Pin a native-layout array, hand its address to the DLL, then unpin.
-                Dim nativeVerts(vc - 1) As FbxVertex_Native
-                Dim hvPin = GCHandle.Alloc(nativeVerts, GCHandleType.Pinned)
-                fbx_mesh_get_verts(hScene, i, hvPin.AddrOfPinnedObject())
-                hvPin.Free()
+                ' ── vertices in the DLL's native layout (from either backend) ──
+                Dim nativeVerts() As FbxVertex_Native = md.verts
 
 
                 ReDim fbxgrp(item).vertices(vc - 1)
@@ -606,7 +779,8 @@ Module mod_Exporter
                         'chasssis,turret and gun need flipped
 
                         'hull does not so fix the previous flip
-                        If fbxgrp(item).color_name.Contains("turret") Or fbxgrp(item).color_name.Contains("hull") Then
+                        ' color_name is Nothing when the mesh has no diffuse texture, so check it first.
+                        If fbxgrp(item).color_name IsNot Nothing AndAlso (fbxgrp(item).color_name.Contains("turret") Or fbxgrp(item).color_name.Contains("hull")) Then
                             '
                             fbxgrp(item).vertices(v).nz = .nz
                             'fbxgrp(item).vertices(v).ny = -fbxgrp(item).vertices(v).ny
@@ -622,10 +796,7 @@ Module mod_Exporter
                 Next
 
                 ' ── copy faces from DLL ───────────────────────────────────────
-                Dim nativeFaces(fc - 1) As FbxFace_Native
-                Dim hfPin = GCHandle.Alloc(nativeFaces, GCHandleType.Pinned)
-                fbx_mesh_get_faces(hScene, i, hfPin.AddrOfPinnedObject())
-                hfPin.Free()
+                Dim nativeFaces() As FbxFace_Native = md.faces
 
                 Dim nm = fbxgrp(item).name.ToLower
 
@@ -653,22 +824,16 @@ Module mod_Exporter
                 ' ── local transform matrix ────────────────────────────────────
                 ' fbx_mesh_matrix returns a const double* to 16 doubles inside the DLL.
                 ' Copy them immediately into fbxgrp(item).matrix (Double(15)).
-                Dim pMat As IntPtr = fbx_mesh_matrix(hScene, i)
-                If pMat <> IntPtr.Zero Then
+                If md.matrix IsNot Nothing Then
                     ReDim fbxgrp(item).matrix(15)
-                    Dim matBytes(16 * 8 - 1) As Byte
-                    Marshal.Copy(pMat, matBytes, 0, 16 * 8)
                     For m_ = 0 To 15
-                        fbxgrp(item).matrix(m_) = BitConverter.ToDouble(matBytes, m_ * 8)
+                        fbxgrp(item).matrix(m_) = md.matrix(m_)
                     Next
                 End If
 
 
             Next
 
-            ' DLL data is fully copied — release the scene now
-            fbx_free(hScene)
-            hScene = IntPtr.Zero
 
             ' ── load textures for OpenGL display ─────────────────────────────
             For i = 1 To fbxgrp.Length - 1
@@ -681,14 +846,20 @@ Module mod_Exporter
                     fbxgrp(i).is_new_model = False
                     _group(i).is_new_model = False
                 End If
+                ' TEMP texture diagnostics: what the reader returned, where it was looked for, and the result.
+                Dim tex_log_path As String = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_texture_log.txt")
+                System.IO.File.AppendAllText(tex_log_path, "group " & i & " name=" & fbxgrp(i).name & " color=[" & If(fbxgrp(i).color_name, "NOTHING") & "] normal=[" & If(fbxgrp(i).normal_name, "NOTHING") & "]" & vbCrLf)
                 If fbxgrp(i).color_name IsNot Nothing Then
-                    fbxgrp(i).color_Id = get_fbx_texture(Path.GetDirectoryName(open_path) & "\" & fbxgrp(i).color_name.Replace("..", ""))
+                    fbxgrp(i).color_Id = load_fbx_texture(open_path, fbxgrp(i).color_name, fbxgrp(i).name, tex_log_path)
+                    If fbxgrp(i).color_Id <= 0 Then fbxgrp(i).color_Id = white_id   ' nothing loaded: plain white, as with no texture
+                    System.IO.File.AppendAllText(tex_log_path, "   color_Id=" & fbxgrp(i).color_Id & vbCrLf)
                 Else
                     fbxgrp(i).color_Id = white_id
                 End If
                 If fbxgrp(i).normal_name IsNot Nothing Then
                     fbx_bumped = 1
-                    fbxgrp(i).normal_Id = get_fbx_texture(Path.GetDirectoryName(open_path) & "\" & fbxgrp(i).normal_name.Replace("..", ""))
+                    fbxgrp(i).normal_Id = load_fbx_texture(open_path, fbxgrp(i).normal_name, fbxgrp(i).name, tex_log_path)
+                    System.IO.File.AppendAllText(tex_log_path, "   normal_Id=" & fbxgrp(i).normal_Id & vbCrLf)
                 Else
                     fbxgrp(i).normal_Id = 0
                 End If
@@ -728,7 +899,7 @@ Module mod_Exporter
             If MODEL_LOADED Then frmMain.m_show_fbx.Visible = True
 
         Catch ex As Exception
-            If hScene <> IntPtr.Zero Then fbx_free(hScene)
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_import_error.txt"), "import_fbx_homebrew: " & ex.ToString())
             MsgBox(ex.Message, MsgBoxStyle.Exclamation, "error")
             remove_loaded_fbx()
         End Try

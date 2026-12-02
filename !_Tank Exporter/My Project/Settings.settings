@@ -77,6 +77,9 @@
     <Setting Name="blender_opt_out" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="item_list_game_path" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="stop_Loading_set" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
