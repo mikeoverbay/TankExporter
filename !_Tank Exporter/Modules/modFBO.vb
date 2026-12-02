@@ -219,10 +219,21 @@ Module modFBO
 
             ' Signal the update thread to pause
             updateEvent.Reset()
+            ' Always release the update thread, even when a step below fails.
+            ' Before this, an early Return False left it paused and the view went black.
+            Try
+                Return init_buffers()
+            Finally
+                updateEvent.Set()
+            End Try
+        End Function
 
+        Private Function init_buffers() As Boolean
             Threading.Thread.Sleep(50)
             Dim SCR_WIDTH, SCR_HEIGHT As Integer
             getsize(SCR_WIDTH, SCR_HEIGHT)
+            ' A collapsed or unsized panel gives 0 or 1 pixel buffers, which the FBO cannot use.
+            If SCR_WIDTH < 4 OrElse SCR_HEIGHT < 4 Then Return False
 
             Gl.glBindFramebufferEXT(Gl.GL_DRAW_FRAMEBUFFER_EXT, 0)
             Dim e1 = Gl.glGetError
@@ -257,15 +268,13 @@ Module modFBO
 
             If Status <> Gl.GL_FRAMEBUFFER_COMPLETE_EXT Then
                 'MsgBox("Failed to create Deferred FBO", MsgBoxStyle.Critical, "Not good!")
+                Gl.glBindFramebufferEXT(Gl.GL_FRAMEBUFFER_EXT, 0)
                 Return False
             End If
 
-
             Gl.glBindFramebufferEXT(Gl.GL_FRAMEBUFFER_EXT, 0)
 
-            ' Resume the update thread by setting the event
-            updateEvent.Set()
-
+            ' init() releases the update thread in its Finally block.
             Return True
         End Function
 

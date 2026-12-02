@@ -713,15 +713,15 @@ static bool sample_layer(const LayerElem& le, int ctrl_idx, int pv_idx, double* 
 //
 // Step 1: Walk raw.poly_idx (the FBX polygon vertex index list).
 //         Negative values mark the final vertex of each face (~value gives the real index).
+//         FBX input must be pre-triangulated (exactly 3 vertices per face).
 //         For each polygon-vertex, sample all layer elements (normal, UV0, UV1, colors)
 //         and apply the Aspose.3D export transform inversions:
 //           normal.x  = -nx        (exporter negated X)
 //           uv0.v     = 1.0f - Y   (exporter wrote Y = 1 - v)
 //           uv1.v2    = -Y         (exporter wrote Y = -v2)
 //           color byte = round(f*255) (exporter stored bone bytes as 0-1 floats)
-//         Quads and n-gons are fan-triangulated (v0, vk, vk+1).
 //
-// Step 2: Deduplicate the expanded polygon-vertex list using an unordered_map
+// Step 2: Deduplicate the polygon-vertex list using an unordered_map
 //         keyed by a bit-exact memcmp of the PV struct, producing a minimal
 //         vertex array and updating the face index list to match.
 static void build_mesh(const RawMesh& raw, BakedMesh& baked) {
@@ -839,7 +839,7 @@ static void build_mesh(const RawMesh& raw, BakedMesh& baked) {
                     (uint32_t)polygon_verts[0],
                     (uint32_t)polygon_verts[1],
                     (uint32_t)polygon_verts[2]
-                    });
+                });
             }
             polygon_verts.clear();
         }

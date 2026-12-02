@@ -642,8 +642,6 @@ done:
         m_hide_show_components.Enabled = False
         m_set_vertex_winding_order.Enabled = False
 
-        API_REGION = My.Settings.region_selection
-        m_region_combo.SelectedItem = API_REGION
         '---------------------------------------------------------------------------------------------------------------------
         '---------------------------------------------------------------------------------------------------------------------
         'just to convert to .te binary models;
@@ -806,17 +804,15 @@ done:
         Gl.glFinish()
         '===================================================================================
 
-        If Not File.Exists(Temp_Storage + "\in_shortnames.txt") Then
-            update_log("Getting DEV API data.")
+        ' Rebuild the vehicle file list first when it is missing or older than the game's packages.
+        If vehicle_list_is_stale() Then
+            update_log("Rebuilding vehicle list from the game packages.")
             frmXMLbuilder.Show()
             frmXMLbuilder.go_btn.PerformClick()
             frmXMLbuilder.Hide()
-
-            get_tank_names()
-        Else
-            get_tank_info_from_temp_folder()
-            update_log("Data already read from DEV API.. Loaded it..")
         End If
+        ' Tank names, tiers and classes come from the game's own files. No API.
+        load_tank_info_from_game()
 
         Application.DoEvents()
         set_treeview(TreeView1, TC1)
@@ -2200,20 +2196,20 @@ loaded_jump:
 
 
     Private Sub get_tank_info_by_tier(ByVal t As String)
-        ReDim tier_list(300)
         Dim count As Integer = 0
         Try
 
-            Dim q = From row In TankDataTable
+            Dim q = (From row In TankDataTable
                     Where row.Field(Of String)("tier") = t
                     Select
                         un = row.Field(Of String)("shortname"),
                         tag = row.Field(Of String)("tag"),
                         nation = row.Field(Of String)("nation"),
                         type = row.Field(Of String)("type")
-                    Order By nation Descending
+                    Order By nation Descending).ToList()
 
-            'Dim a = q(0).un.Split(":")
+            ' Size the list from the rows found. A tier can hold more tanks than a fixed size allows.
+            ReDim tier_list(q.Count - 1)
             For Each item In q
                 tier_list(count).tag = item.tag
                 tier_list(count).username = item.un
@@ -2222,7 +2218,6 @@ loaded_jump:
                 tier_list(count).type = item.type
                 count += 1
             Next
-            ReDim Preserve tier_list(count - 1)
 
         Catch ex As Exception
             MsgBox("Can't find in TankDataTable! index:" + count.ToString, MsgBoxStyle.Exclamation, "TankDataTable crash!")
@@ -7634,20 +7629,13 @@ fuckit:
         MODEL_LOADED = True ' enable drawing the tank
     End Sub
     Private Sub ToolStripMenuItem1_Click(sender As Object, e As EventArgs) Handles ToolStripMenuItem1.Click
-        Dim s_text = get_tank_info_from_api(tank_api_id)
+        Dim s_text = get_tank_description(tank_api_id)
         frmTankInfo.Text = tank_label.Text
         frmTankInfo.TextBox1.Text = s_text
         frmTankInfo.TextBox1.SelectionStart = 0
         frmTankInfo.TextBox1.SelectionLength = 0
         frmTankInfo.ShowDialog(Me)
 
-    End Sub
-
-
-    Private Sub m_reload_api_data_Click(sender As Object, e As EventArgs) Handles m_reload_api_data.Click
-        info_Label.Visible = True
-        get_tank_names()
-        info_Label.Visible = False
     End Sub
 
 
@@ -9748,17 +9736,6 @@ outta_here:
 #End Region
 
 
-    Private Sub m_region_combo_SelectedIndexChanged(sender As Object, e As EventArgs) Handles m_region_combo.SelectedIndexChanged
-        My.Settings.region_selection = m_region_combo.SelectedItem.ToString
-        If Not _Started Then Return ' dont want to cause a trigger here!
-        API_REGION = m_region_combo.Text
-        My.Settings.region_selection = API_REGION
-        MsgBox("You will need to clear the temp folder (under menu)" + vbCrLf +
-                "and restart Tank Exporter." + vbCrLf +
-                "This has to be done to reload data for your region!", MsgBoxStyle.Exclamation, "Warning!")
-
-        My.Settings.Save()
-    End Sub
 
 
 
@@ -9812,6 +9789,9 @@ outta_here:
     Private Sub m_hide_right_plane_Click(sender As Object, e As EventArgs) Handles m_hide_right_plane.Click
 
         SplitContainer1.Panel2Collapsed = Not SplitContainer1.Panel2Collapsed
+        ' Let the layout finish so pb1 has its new size before the buffers are sized from it.
+        SplitContainer1.PerformLayout()
+        Application.DoEvents()
         G_Buffer.init()
 
         relocate_season_Bottons()
@@ -9832,6 +9812,11 @@ outta_here:
         draw_scene()
         check_blender_install()
         Dim args = Environment.GetCommandLineArgs()
+        If Array.IndexOf(args, "--diag-tanks") >= 0 Then
+            run_tank_diag(Application.StartupPath)
+            Application.Exit()
+            Return
+        End If
         Dim arg_index = Array.IndexOf(args, "--load-primitive")
         If arg_index >= 0 AndAlso arg_index + 1 < args.Length Then
             load_primitive_file(args(arg_index + 1))

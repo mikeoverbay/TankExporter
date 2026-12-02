@@ -20,6 +20,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TextureLoader", "TextureLoa
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fbx_reader", "fbx_reader\fbx_reader.vcxproj", "{9D6FE32B-42AF-43D9-817A-3CD1A9549159}"
 EndProject
+Project("{F184B08F-C81C-45F6-A57F-5ABD9991F28F}") = "PKGexplorer", "..\..\..\..\!_Load_Anything\LoadAnything\PKGexplorer.vbproj", "{195057B2-138A-4F03-A490-7A47252E1349}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -77,6 +79,18 @@ Global
 		{9D6FE32B-42AF-43D9-817A-3CD1A9549159}.Release|x64.Build.0 = Release|x64
 		{9D6FE32B-42AF-43D9-817A-3CD1A9549159}.Release|x86.ActiveCfg = Release|Win32
 		{9D6FE32B-42AF-43D9-817A-3CD1A9549159}.Release|x86.Build.0 = Release|Win32
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|x64.Build.0 = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Debug|x86.Build.0 = Debug|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|Any CPU.Build.0 = Release|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|x64.ActiveCfg = Release|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|x64.Build.0 = Release|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|x86.ActiveCfg = Release|Any CPU
+		{195057B2-138A-4F03-A490-7A47252E1349}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
