@@ -62,14 +62,12 @@ Partial Class frmMain
         Me.m_Open_game_folder = New System.Windows.Forms.ToolStripMenuItem()
         Me.m_open_wot_temp_folder = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStripSeparator4 = New System.Windows.Forms.ToolStripSeparator()
-        Me.m_region_combo = New System.Windows.Forms.ToolStripComboBox()
         Me.ToolStripSeparator11 = New System.Windows.Forms.ToolStripSeparator()
         Me.M_Path = New System.Windows.Forms.ToolStripMenuItem()
         Me.m_res_mods_path = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStripSeparator2 = New System.Windows.Forms.ToolStripSeparator()
         Me.m_rebuild_XML = New System.Windows.Forms.ToolStripMenuItem()
         Me.m_clear_temp_folder_data = New System.Windows.Forms.ToolStripMenuItem()
-        Me.m_reload_api_data = New System.Windows.Forms.ToolStripMenuItem()
         Me.ToolStripSeparator3 = New System.Windows.Forms.ToolStripSeparator()
         Me.m_UI_settings = New System.Windows.Forms.ToolStripMenuItem()
         Me.m_settings = New System.Windows.Forms.ToolStripMenuItem()
@@ -245,7 +243,7 @@ Partial Class frmMain
         '
         'm_file
         '
-        Me.m_file.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.m_test, Me.m_load_file, Me.m_save, Me.ToolStripSeparator7, Me.m_import_GLB, Me.m_import_2016_fbx, Me.ToolStripSeparator8, Me.m_import_primitives_fbx, Me.ToolStripSeparator29, Me.m_remove_fbx, Me.ToolStripSeparator1, Me.m_write_primitive, Me.m_write_non_tank_primitive, Me.ToolStripSeparator18, Me.m_build_wotmod, Me.ToolStripSeparator9, Me.m_load_primitive, Me.ToolStripSeparator28, Me.m_tangent_normalMaps, Me.m_edit_visual, Me.m_show_log, Me.ToolStripSeparator34, Me.m_Open_game_folder, Me.m_open_wot_temp_folder, Me.ToolStripSeparator4, Me.m_region_combo, Me.ToolStripSeparator11, Me.M_Path, Me.m_res_mods_path, Me.ToolStripSeparator2, Me.m_rebuild_XML, Me.m_clear_temp_folder_data, Me.m_reload_api_data, Me.ToolStripSeparator3, Me.m_UI_settings, Me.ToolStripSeparator31, Me.m_dump_tanks, Me.m_enable_tarrain_decals, Me.ToolStripSeparator19, Me.M_Exit})
+        Me.m_file.DropDownItems.AddRange(New System.Windows.Forms.ToolStripItem() {Me.m_test, Me.m_load_file, Me.m_save, Me.ToolStripSeparator7, Me.m_import_GLB, Me.m_import_2016_fbx, Me.ToolStripSeparator8, Me.m_import_primitives_fbx, Me.ToolStripSeparator29, Me.m_remove_fbx, Me.ToolStripSeparator1, Me.m_write_primitive, Me.m_write_non_tank_primitive, Me.ToolStripSeparator18, Me.m_build_wotmod, Me.ToolStripSeparator9, Me.m_load_primitive, Me.ToolStripSeparator28, Me.m_tangent_normalMaps, Me.m_edit_visual, Me.m_show_log, Me.ToolStripSeparator34, Me.m_Open_game_folder, Me.m_open_wot_temp_folder, Me.ToolStripSeparator4, Me.ToolStripSeparator11, Me.M_Path, Me.m_res_mods_path, Me.ToolStripSeparator2, Me.m_rebuild_XML, Me.m_clear_temp_folder_data, Me.ToolStripSeparator3, Me.m_UI_settings, Me.ToolStripSeparator31, Me.m_dump_tanks, Me.m_enable_tarrain_decals, Me.ToolStripSeparator19, Me.M_Exit})
         Me.m_file.Name = "m_file"
         Me.m_file.Size = New System.Drawing.Size(90, 23)
         Me.m_file.Text = "&File / Settings"
@@ -431,13 +429,6 @@ Partial Class frmMain
         Me.ToolStripSeparator4.Name = "ToolStripSeparator4"
         Me.ToolStripSeparator4.Size = New System.Drawing.Size(228, 6)
         '
-        'm_region_combo
-        '
-        Me.m_region_combo.Items.AddRange(New Object() {"NA", "EU", "RU", "ASIA"})
-        Me.m_region_combo.Name = "m_region_combo"
-        Me.m_region_combo.Size = New System.Drawing.Size(121, 23)
-        Me.m_region_combo.Text = "NA"
-        '
         'ToolStripSeparator11
         '
         Me.ToolStripSeparator11.Name = "ToolStripSeparator11"
@@ -473,12 +464,6 @@ Partial Class frmMain
         Me.m_clear_temp_folder_data.Name = "m_clear_temp_folder_data"
         Me.m_clear_temp_folder_data.Size = New System.Drawing.Size(231, 22)
         Me.m_clear_temp_folder_data.Text = "Clear Temp Folder"
-        '
-        'm_reload_api_data
-        '
-        Me.m_reload_api_data.Name = "m_reload_api_data"
-        Me.m_reload_api_data.Size = New System.Drawing.Size(231, 22)
-        Me.m_reload_api_data.Text = "Reload WoT API data"
         '
         'ToolStripSeparator3
         '
@@ -1841,7 +1826,6 @@ Partial Class frmMain
     Friend WithEvents ToolStripSeparator2 As System.Windows.Forms.ToolStripSeparator
     Friend WithEvents font_holder As System.Windows.Forms.Label
     Friend WithEvents m_clear_temp_folder_data As System.Windows.Forms.ToolStripMenuItem
-    Friend WithEvents m_reload_api_data As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents m_load_file As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents m_save As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents ToolStripSeparator3 As System.Windows.Forms.ToolStripSeparator
@@ -1961,7 +1945,6 @@ Partial Class frmMain
     Friend WithEvents ToolStripSeparator31 As System.Windows.Forms.ToolStripSeparator
     Friend WithEvents m_dump_tanks As System.Windows.Forms.ToolStripMenuItem
     Friend WithEvents m_enable_tarrain_decals As ToolStripMenuItem
-    Friend WithEvents m_region_combo As ToolStripComboBox
 
     Friend WithEvents SearchBox As TextBox
     Friend WithEvents ToolStripSeparator32 As ToolStripSeparator

@@ -642,8 +642,6 @@ done:
         m_hide_show_components.Enabled = False
         m_set_vertex_winding_order.Enabled = False
 
-        API_REGION = My.Settings.region_selection
-        m_region_combo.SelectedItem = API_REGION
         '---------------------------------------------------------------------------------------------------------------------
         '---------------------------------------------------------------------------------------------------------------------
         'just to convert to .te binary models;
@@ -806,17 +804,15 @@ done:
         Gl.glFinish()
         '===================================================================================
 
-        If Not File.Exists(Temp_Storage + "\in_shortnames.txt") Then
-            update_log("Getting DEV API data.")
+        ' Rebuild the vehicle file list first when it is missing or older than the game's packages.
+        If vehicle_list_is_stale() Then
+            update_log("Rebuilding vehicle list from the game packages.")
             frmXMLbuilder.Show()
             frmXMLbuilder.go_btn.PerformClick()
             frmXMLbuilder.Hide()
-
-            get_tank_names()
-        Else
-            get_tank_info_from_temp_folder()
-            update_log("Data already read from DEV API.. Loaded it..")
         End If
+        ' Tank names, tiers and classes come from the game's own files. No API.
+        load_tank_info_from_game()
 
         Application.DoEvents()
         set_treeview(TreeView1, TC1)
@@ -2200,20 +2196,20 @@ loaded_jump:
 
 
     Private Sub get_tank_info_by_tier(ByVal t As String)
-        ReDim tier_list(300)
         Dim count As Integer = 0
         Try
 
-            Dim q = From row In TankDataTable
+            Dim q = (From row In TankDataTable
                     Where row.Field(Of String)("tier") = t
                     Select
                         un = row.Field(Of String)("shortname"),
                         tag = row.Field(Of String)("tag"),
                         nation = row.Field(Of String)("nation"),
                         type = row.Field(Of String)("type")
-                    Order By nation Descending
+                    Order By nation Descending).ToList()
 
-            'Dim a = q(0).un.Split(":")
+            ' Size the list from the rows found. A tier can hold more tanks than a fixed size allows.
+            ReDim tier_list(q.Count - 1)
             For Each item In q
                 tier_list(count).tag = item.tag
                 tier_list(count).username = item.un
@@ -2222,7 +2218,6 @@ loaded_jump:
                 tier_list(count).type = item.type
                 count += 1
             Next
-            ReDim Preserve tier_list(count - 1)
 
         Catch ex As Exception
             MsgBox("Can't find in TankDataTable! index:" + count.ToString, MsgBoxStyle.Exclamation, "TankDataTable crash!")
@@ -2479,7 +2474,7 @@ loaded_jump:
         Gl.glActiveTexture(Gl.GL_TEXTURE0 + 4)
         Gl.glBindTexture(Gl.GL_TEXTURE_2D, terrain_noise_id)
 
-        Gl.glCallList(terrain_modelId)
+        If Not PRIMITIVES_MODE Then Gl.glCallList(terrain_modelId)
         Gl.glBindTexture(Gl.GL_TEXTURE_2D, 0)
         'Gl.glDisable(Gl.GL_TEXTURE_2D)
 
@@ -2812,6 +2807,16 @@ loaded_jump:
         End If
 
         Dim has_glass As Boolean = False
+        Static render_logged As Boolean = False
+        If Not render_logged Then
+            render_logged = True
+            Dim rlog As New StringBuilder
+            rlog.AppendLine("render object_count=" & object_count.ToString & " glErr=" & Gl.glGetError().ToString)
+            For rj = 1 To object_count
+                rlog.AppendLine("  jj=" & rj.ToString & " list=" & _object(rj).main_display_list.ToString & " isList=" & Gl.glIsList(_object(rj).main_display_list).ToString & " visible=" & _object(rj).visible.ToString & " comp=" & _group(rj).component_visible.ToString & " tris=" & _object(rj).count.ToString & " glErr=" & Gl.glGetError().ToString)
+            Next
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "render_debug.txt"), rlog.ToString())
+        End If
         For jj = 1 To object_count
             '=====================================
             'affects each model
@@ -7624,20 +7629,13 @@ fuckit:
         MODEL_LOADED = True ' enable drawing the tank
     End Sub
     Private Sub ToolStripMenuItem1_Click(sender As Object, e As EventArgs) Handles ToolStripMenuItem1.Click
-        Dim s_text = get_tank_info_from_api(tank_api_id)
+        Dim s_text = get_tank_description(tank_api_id)
         frmTankInfo.Text = tank_label.Text
         frmTankInfo.TextBox1.Text = s_text
         frmTankInfo.TextBox1.SelectionStart = 0
         frmTankInfo.TextBox1.SelectionLength = 0
         frmTankInfo.ShowDialog(Me)
 
-    End Sub
-
-
-    Private Sub m_reload_api_data_Click(sender As Object, e As EventArgs) Handles m_reload_api_data.Click
-        info_Label.Visible = True
-        get_tank_names()
-        info_Label.Visible = False
     End Sub
 
 
@@ -8117,7 +8115,11 @@ fuckit:
 
 
     Private Sub m_edit_visual_Click(sender As Object, e As EventArgs) Handles m_edit_visual.Click
-        frmEditVisual.Show()
+        If PRIMITIVES_MODE Then
+            frmEditVisual.show_primitive_xml()
+        Else
+            frmEditVisual.Show()
+        End If
     End Sub
 
     Private Sub m_write_primitive_Click(sender As Object, e As EventArgs) Handles m_write_primitive.Click
@@ -8423,8 +8425,13 @@ fuckit:
             Return
         End If
         File.WriteAllText(Temp_Storage + "\primitive_file_load_path.txt", Path.GetDirectoryName(OpenFileDialog1.FileName))
+        load_primitive_file(OpenFileDialog1.FileName)
+    End Sub
 
-        file_name = OpenFileDialog1.FileName.Replace("primitives_processed", "model")
+    Public Sub load_primitive_file(ByVal selected As String)
+        selected_primitive_path = selected
+
+        file_name = selected.Replace("primitives_processed", "model")
         file_name = file_name.Replace("/", "\")
         file_name = file_name.Replace(My.Settings.res_mods_path + "\", "")
         remove_loaded_fbx()
@@ -8440,7 +8447,14 @@ fuckit:
         ReDim GBMT_index_texture_list(0)
         ReDim MAO_index_texture_list(0)
 
-        If Not build_primitive_data(False) Then
+        Dim build_ok As Boolean = False
+        Try
+            build_ok = build_primitive_data(False)
+        Catch ex As Exception
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "primitive_crash.txt"), ex.ToString())
+            Throw
+        End Try
+        If Not build_ok Then
             MsgBox("Primitive failed to open!", MsgBoxStyle.Exclamation, "Load Error!")
             PRIMITIVES_MODE = False
             MODEL_LOADED = False
@@ -8449,6 +8463,7 @@ fuckit:
             Return
         End If
         MODEL_LOADED = True
+        grid_cb.CheckState = CheckState.Unchecked
         TANK_NAME = Path.GetFileName(file_name)
         Me.Text = TANK_NAME
         m_hide_show_components.Enabled = True
@@ -9721,17 +9736,6 @@ outta_here:
 #End Region
 
 
-    Private Sub m_region_combo_SelectedIndexChanged(sender As Object, e As EventArgs) Handles m_region_combo.SelectedIndexChanged
-        My.Settings.region_selection = m_region_combo.SelectedItem.ToString
-        If Not _Started Then Return ' dont want to cause a trigger here!
-        API_REGION = m_region_combo.Text
-        My.Settings.region_selection = API_REGION
-        MsgBox("You will need to clear the temp folder (under menu)" + vbCrLf +
-                "and restart Tank Exporter." + vbCrLf +
-                "This has to be done to reload data for your region!", MsgBoxStyle.Exclamation, "Warning!")
-
-        My.Settings.Save()
-    End Sub
 
 
 
@@ -9785,6 +9789,9 @@ outta_here:
     Private Sub m_hide_right_plane_Click(sender As Object, e As EventArgs) Handles m_hide_right_plane.Click
 
         SplitContainer1.Panel2Collapsed = Not SplitContainer1.Panel2Collapsed
+        ' Let the layout finish so pb1 has its new size before the buffers are sized from it.
+        SplitContainer1.PerformLayout()
+        Application.DoEvents()
         G_Buffer.init()
 
         relocate_season_Bottons()
@@ -9803,8 +9810,27 @@ outta_here:
 
     Private Sub frmMain_Shown(sender As Object, e As EventArgs) Handles Me.Shown
         draw_scene()
+        check_blender_install()
+        Dim args = Environment.GetCommandLineArgs()
+        If Array.IndexOf(args, "--diag-tanks") >= 0 Then
+            run_tank_diag(Application.StartupPath)
+            Application.Exit()
+            Return
+        End If
+        Dim arg_index = Array.IndexOf(args, "--load-primitive")
+        If arg_index >= 0 AndAlso arg_index + 1 < args.Length Then
+            load_primitive_file(args(arg_index + 1))
+        End If
+    End Sub
 
-
+    Private Sub check_blender_install()
+        If FindBlender() IsNot Nothing OrElse My.Settings.blender_opt_out Then Return
+        Using dlg As New frmBlenderSetup()
+            If dlg.ShowDialog(Me) = DialogResult.OK Then
+                My.Settings.blender_opt_out = True
+                My.Settings.Save()
+            End If
+        End Using
     End Sub
 
     Public Sub SetupDataGridView()

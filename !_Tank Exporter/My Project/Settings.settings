@@ -74,6 +74,9 @@
     <Setting Name="stop_loading_decals" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="blender_opt_out" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
     <Setting Name="stop_Loading_set" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
