@@ -27,8 +27,8 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>false</MapFileExtensions>
     <OpenBrowserOnPublish>false</OpenBrowserOnPublish>
-    <ApplicationRevision>170</ApplicationRevision>
-    <ApplicationVersion>1.0.0.170</ApplicationVersion>
+    <ApplicationRevision>171</ApplicationRevision>
+    <ApplicationVersion>1.0.0.171</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <BootstrapperEnabled>true</BootstrapperEnabled>
   </PropertyGroup>
@@ -382,6 +382,9 @@
     <Compile Include="Forms\frmStartUp.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Forms\frmBlenderSetup.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\frmTankInfo.Designer.vb">
       <DependentUpon>frmTankInfo.vb</DependentUpon>
     </Compile>
@@ -401,6 +404,8 @@
     <Compile Include="Modules\blurFBO.vb" />
     <Compile Include="Modules\get_FBX.vb" />
     <Compile Include="Modules\get_glTF.vb" />
+    <Compile Include="Modules\modBlender.vb" />
+    <Compile Include="Modules\modTankDiag.vb" />
     <Compile Include="Modules\modBloom.vb" />
     <Compile Include="Modules\mod_DDS_loader.vb" />
     <Compile Include="Modules\mod_Exporter.vb" />

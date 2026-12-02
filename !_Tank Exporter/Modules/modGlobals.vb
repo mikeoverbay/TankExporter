@@ -188,7 +188,6 @@ Module modGlobals
         Public spline_list() As SharpDX.Vector3
         Public spline_length As Integer
     End Structure
-    Public API_REGION As String = ""
     Public Z_Flipped As Boolean
     Public running As Single = 0
     Public track_length As Single = 0

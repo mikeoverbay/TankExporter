@@ -55,7 +55,7 @@ Public Class frmModelInfo
         'MaxiPad = 0
         If MODEL_LOADED Then
             For i = 1 To _group.Length - 1
-                Dim name = _group(i).name.Split(":")
+                Dim name = If(PRIMITIVES_MODE, {_group(i).identifier}, _group(i).name.Split(":"))
                 If Path.GetFileNameWithoutExtension(name(0)).Length > MaxiPad Then
                     MaxiPad = Path.GetFileNameWithoutExtension(name(0)).Length + 3
                 End If
@@ -67,7 +67,7 @@ Public Class frmModelInfo
             strings(n) += pad_string("Packaged Models") + pad_string2("____________________") + pad_string2("____________________") + pad_string2("____________________") + pad_string2("____________________")
             n += 1
             For i = 1 To object_count
-                Dim name = _group(i).name.Split(":")
+                Dim name = If(PRIMITIVES_MODE, {_group(i).identifier}, _group(i).name.Split(":"))
                 strings(n) = pad_string(Path.GetFileNameWithoutExtension(name(0)))
                 strings(n) += pad_string2("nVertices: " + _group(i).nVertices_.ToString)
                 strings(n) += pad_string2("nPrmitives: " + _group(i).nPrimitives_.ToString)

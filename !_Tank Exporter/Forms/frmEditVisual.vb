@@ -85,6 +85,14 @@
             End If
         End If
     End Sub
+    Public Sub show_primitive_xml()
+        Me.Show()
+        check_modified()
+        current_xml = 0
+        set_menu_colors()
+        get_xml()
+    End Sub
+
     Private Sub get_xml()
         RichTextBox1.Text = XML_Strings(current_xml)
         change_cnt = 0
