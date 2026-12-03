@@ -68,14 +68,13 @@ def _parse_argv():
     return p.parse_args(argv)
 
 
-def _import_fbx(bpy, path, unit_scale, prepost=False):
-    # Blender multiplies global_scale by UnitScaleFactor / 100 (Aspose and Tank Exporter's Blender
-    # writer store 100, the old FBX SDK exporter stored 1). Cancel it so transforms stay raw file values.
+def _import_fbx(bpy, path, global_scale, prepost=False):
+    # Blender multiplies global_scale by UnitScaleFactor / 100. See _pick_scale for the value passed.
     kw = dict(filepath=path,
               use_custom_normals=True,
               use_image_search=False,
               use_manual_orientation=True, axis_forward='Y', axis_up='Z',   # identity: raw file axes
-              global_scale=100.0 / unit_scale, apply_unit_scale=False, bake_space_transform=False,
+              global_scale=global_scale, apply_unit_scale=False, bake_space_transform=False,
               use_prepost_rot=prepost,
               use_anim=False,
               use_custom_props=True,
@@ -219,6 +218,61 @@ def _unit_scale(root):
                                 if v > 0:
                                     return v
     return 100.0
+
+
+def _creator(root):
+    # The application that wrote the file, e.g. "Blender (stable FBX IO) - 4.2.1 LTS - 5.12.4".
+    def walk(el):
+        for c in el.elems:
+            if c.id == b'Creator' and c.props:
+                v = c.props[0]
+                return v.decode('utf-8', 'replace') if isinstance(v, bytes) else str(v)
+            found = walk(c)
+            if found:
+                return found
+        return ''
+    return walk(root) if root is not None else ''
+
+
+def _scene_extent(bpy):
+    # Largest side of the box around every mesh, in scene units (metres).
+    from mathutils import Vector
+    lo = [float('inf')] * 3
+    hi = [float('-inf')] * 3
+    for o in bpy.data.objects:
+        if o.type != 'MESH':
+            continue
+        for corner in o.bound_box:
+            w = o.matrix_world @ Vector(corner)
+            for k in range(3):
+                lo[k] = min(lo[k], w[k])
+                hi[k] = max(hi[k], w[k])
+    return max(hi[k] - lo[k] for k in range(3)) if hi[0] >= lo[0] else 0.0
+
+
+def _import_at_right_scale(bpy, path, root, prepost):
+    # Tank Exporter works in the file's raw numbers (metres in its own exports), like the old FBX SDK
+    # importer. Blender's importer multiplies by UnitScaleFactor / 100, so raw = global_scale 100 / usf.
+    # That is right for Tank Exporter, Aspose and FBX SDK files (the old SDK exporter stored usf 1 with
+    # metre values). A file saved by Blender is honest about its units instead: with Blender's default
+    # export settings (not the FBX Units Scale ones in the help) it stores usf 1 and puts the x100 on
+    # every object, so raw numbers come in 100 times too big. For Blender files, Blender's own units
+    # (global_scale 1) are used, unless that makes the model tiny (an old SDK file that went through
+    # Blender without being rescaled), in which case the raw numbers are.
+    usf = _unit_scale(root)
+    raw = 100.0 / usf
+    from_blender = 'blender' in _creator(root).lower()
+    if not from_blender or abs(raw - 1.0) < 1e-6:
+        _import_fbx(bpy, path, raw, prepost)
+        return
+    _import_fbx(bpy, path, 1.0, prepost)
+    size = _scene_extent(bpy)
+    if size < 0.3 and 0.3 <= size * raw <= 500.0:
+        print(f"[fbx-reader] Blender file is {size:.3f} m in Blender units; using its raw numbers (x{raw:g})")
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        _import_fbx(bpy, path, raw, prepost)
+    else:
+        print(f"[fbx-reader] Blender file with unit scale {usf:g}: using Blender's units ({size:.2f} m)")
 
 
 def _fbx_model_names(root):
@@ -454,7 +508,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root, version = _parse(args.input)
     import_path, placeholders = _short_name_copy(args.input, root, version)
-    _import_fbx(bpy, import_path, _unit_scale(root), args.prepost)
+    _import_at_right_scale(bpy, import_path, root, args.prepost)
     if import_path != args.input:
         try:
             os.remove(import_path)
