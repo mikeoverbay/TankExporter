@@ -205,6 +205,20 @@ Public Class frmMain
         If isKeyDownDisable Then
             Exit Sub
         End If
+        ' Terrain Editor trees
+        If m_decal.Checked AndAlso Not TypeOf ActiveControl Is TextBox Then
+            If e.KeyCode = Keys.Escape AndAlso (tree_place_path <> "" OrElse selected_tree >= 0) Then
+                If tree_place_path <> "" Then tree_place_path = "" Else selected_tree = -1
+                notify_place_mode()
+                e.Handled = True
+                Exit Sub
+            End If
+            If e.KeyCode = Keys.Delete AndAlso selected_tree >= 0 Then
+                delete_selected_tree()
+                e.Handled = True
+                Exit Sub
+            End If
+        End If
         Dim tab = TC1.SelectedTab
         Dim c = tab.Controls
         Try
@@ -512,6 +526,10 @@ done:
     End Sub
 
     Private Sub frmMain_Load(sender As Object, e As EventArgs) Handles Me.Load
+        ' Always open centred on the primary monitor (CenterScreen follows the mouse's monitor)
+        Dim wa = Screen.PrimaryScreen.WorkingArea
+        Me.StartPosition = FormStartPosition.Manual
+        Me.Location = New Point(wa.X + Math.Max(0, (wa.Width - Me.Width) \ 2), wa.Y + Math.Max(0, (wa.Height - Me.Height) \ 2))
 
         My.Settings.Upgrade() ' upgrades to keep old settings
 
@@ -914,6 +932,14 @@ done:
         SetupDataGridView()
 
         Application.DoEvents()
+#If DEBUG Then
+        ' Test switch read before load_resources: --baked-size=<n> (baked shadow map size, not saved)
+        For Each a In Environment.GetCommandLineArgs()
+            If a.StartsWith("--baked-size=") Then
+                My.Settings.baked_shadow_size = CInt(Val(a.Substring(13)))
+            End If
+        Next
+#End If
         load_resources()
         info_Label.Visible = False
         '###################################
@@ -959,6 +985,20 @@ done:
         Cam_Y_angle = -0.395
         view_radius = -52.0
         l_rot = PI * 0.25 + PI * 2
+#If DEBUG Then
+        ' Test switch for scene screenshots: --view=<x angle>,<y angle>,<radius>
+        For Each a In Environment.GetCommandLineArgs()
+            If a.StartsWith("--view=") Then
+                Dim v = a.Substring(7).Split(","c)
+                If v.Length = 3 Then
+                    Cam_X_angle = CSng(Val(v(0))) : Cam_Y_angle = CSng(Val(v(1))) : view_radius = CSng(Val(v(2)))
+                End If
+            End If
+        Next
+#End If
+
+        make_baked_shadow_menu()
+        make_trees_menu()
 
         pb5.Dispose()
         intro_label.Dispose()
@@ -978,6 +1018,34 @@ done:
 
     End Sub
     '############################################################################ form load
+#If DEBUG Then
+    ' Test switch --snap=<file.png>: saves the 150th drawn frame of the 3D view and closes the app.
+    ' Used to look at the scene (trees, ground) without driving the mouse.
+    Private snap_frames As Integer = 0
+    Private Sub debug_snap_frame()
+        Dim f = Environment.GetCommandLineArgs().FirstOrDefault(Function(a) a.StartsWith("--snap="))
+        If f Is Nothing OrElse FULL_SCREEN Then Return
+        snap_frames += 1
+        If snap_frames <> 150 Then Return
+        Dim w = pb1.Width, h = pb1.Height
+        Dim px(w * h * 4 - 1) As Byte
+        Gl.glReadBuffer(Gl.GL_BACK)
+        Gl.glPixelStorei(Gl.GL_PACK_ALIGNMENT, 1)
+        Gl.glReadPixels(0, 0, w, h, Gl.GL_BGRA, Gl.GL_UNSIGNED_BYTE, px)
+        Using bmp As New Bitmap(w, h, Imaging.PixelFormat.Format32bppArgb)
+            Dim bd = bmp.LockBits(New Rectangle(0, 0, w, h), Imaging.ImageLockMode.WriteOnly, Imaging.PixelFormat.Format32bppArgb)
+            For y = 0 To h - 1
+                For x = 0 To w - 1
+                    px(((h - 1 - y) * w + x) * 4 + 3) = 255
+                Next
+                Runtime.InteropServices.Marshal.Copy(px, (h - 1 - y) * w * 4, bd.Scan0 + y * bd.Stride, w * 4)
+            Next
+            bmp.UnlockBits(bd)
+            bmp.Save(f.Substring(7), Imaging.ImageFormat.Png)
+        End Using
+        End
+    End Sub
+#End If
     Private Sub reset_view()
         cam_x = 0
         cam_y = 0
@@ -2566,6 +2634,26 @@ loaded_jump:
         Next
         Gl.glEnd()
     End Sub
+    ' Trees around the tank (modTrees). Drawn after the decals so the decal projector doesn't paint on them,
+    ' into the same G-buffer outputs as the terrain.
+    ' Baked terrain + tree shadows (modBakedShadow) laid over terrain and decals in one screen pass.
+    Private Sub draw_baked_shadow_pass()
+        If frmScreenCap.RENDER_OUT And Not frmScreenCap.r_terrain Then Return
+        If PRIMITIVES_MODE Then Return
+        Dim w, h As Integer
+        G_Buffer.getsize(w, h)
+        G_Buffer.attachColorTexture()
+        draw_baked_shadows(w, h)
+    End Sub
+    ' Trees placed with the Terrain Editor, into the G-buffer like the terrain, after the decals so the
+    ' decal projector doesn't paint on them.
+    Private Sub draw_placed_tree_pass()
+        If frmScreenCap.RENDER_OUT And Not frmScreenCap.r_terrain Then Return
+        If PRIMITIVES_MODE OrElse placed_trees.Count = 0 Then Return
+        G_Buffer.attach_CNFN()
+        draw_placed_trees(tv)
+        G_Buffer.attachColorTexture()
+    End Sub
     Private Sub draw_decals()
         If frmScreenCap.RENDER_OUT And Not frmScreenCap.r_terrain Then
             Return
@@ -3018,6 +3106,8 @@ loaded_jump:
         Dim h, w As Integer
         G_Buffer.getsize(w, h)
 
+        ' baked environment shadows (modBakedShadow): only bakes when the light, trees or map size changed
+        update_baked_shadows()
 
         Gl.glBindFramebufferEXT(Gl.GL_FRAMEBUFFER_EXT, gBufferFBO)
 
@@ -3193,6 +3283,9 @@ loaded_jump:
         If grid_cb.Checked And Not grid_cb.CheckState = CheckState.Indeterminate Then
             draw_environment()
             draw_decals()
+            draw_baked_shadow_pass()
+            capture_view_and_pick()     ' ground under the mouse for placing trees (terrain + decals only)
+            draw_placed_tree_pass()
         Else
             Gl.glFrontFace(Gl.GL_CW)
         End If
@@ -3842,10 +3935,13 @@ nothing_else:
 
         'track_test()
         '=================================================================================
+        ' Something selected (and not picking): every other box, tree or decal, is drawn dim
+        Dim dim_boxes = Not mouse_pick_cb.Checked AndAlso (selected_tree >= 0 OrElse current_decal_data_pnt >= 0)
+        If m_decal.Checked And Not hide_BB_cb.Checked Then draw_tree_boxes(If(mouse_pick_cb.Checked, picked_tree, selected_tree), dim_boxes)
         If m_decal.Checked And Not hide_BB_cb.Checked Then
             If decal_matrix_list.Count > 0 Then
                 Gl.glLineWidth(2.0)
-                Gl.glEnable(Gl.GL_LIGHTING)
+                If dim_boxes Then Gl.glDisable(Gl.GL_LIGHTING) Else Gl.glEnable(Gl.GL_LIGHTING) ' lit grey comes out white
                 Gl.glDisable(Gl.GL_CULL_FACE)
                 Gl.glPolygonMode(Gl.GL_FRONT_AND_BACK, Gl.GL_LINE)
                 'Gl.glDisable(Gl.GL_DEPTH_TEST)
@@ -3858,8 +3954,10 @@ nothing_else:
                             Gl.glColor3f(1.0, 1.0, 1.0)
                         End If
                     Else
-                        If j = current_decal_data_pnt Then
+                        If j = current_decal_data_pnt AndAlso selected_tree < 0 Then
                             Gl.glColor3f(1.0, 0.0, 0.0)
+                        ElseIf dim_boxes Then
+                            Gl.glColor3f(BOX_DIM, BOX_DIM, BOX_DIM)
                         Else
                             Gl.glColor3f(1.0, 1.0, 1.0)
                         End If
@@ -3876,7 +3974,7 @@ nothing_else:
 
                     If Not mouse_pick_cb.Checked Then
 
-                        If j = current_decal_data_pnt Then
+                        If j = current_decal_data_pnt AndAlso selected_tree < 0 Then
 
                             Gl.glPushMatrix()
                             decal_matrix_list(j).Transform()
@@ -4178,6 +4276,9 @@ fuckit:
             End If
         End If
         '====================================
+#If DEBUG Then
+        debug_snap_frame()
+#End If
         If FULL_SCREEN Then
             Gdi.SwapBuffers(pb5_hDC)
         Else
@@ -4943,9 +5044,9 @@ fuckit:
             decal_matrix_list(current_decal_data_pnt).SetScaleMatrix(g_decal_scale)
         End If
         If upton.state = 4 Then
-            g_decal_scale.X += z
-            g_decal_scale.Y += z
-            g_decal_scale.Z += z
+            g_decal_scale.X -= z    ' U: drag up = bigger
+            g_decal_scale.Y -= z
+            g_decal_scale.Z -= z
             If g_decal_scale.X < 0.1 Then g_decal_scale.X = 0.1
             If g_decal_scale.Y < 0.1 Then g_decal_scale.Y = 0.1
             If g_decal_scale.Z < 0.1 Then g_decal_scale.Z = 0.1
@@ -4959,7 +5060,7 @@ fuckit:
     End Sub
     Private Sub UpdateSelectedRow()
         ' Check if there is a selected row in the DataGridView
-        If dgv.SelectedRows.Count > 0 Then
+        If dgv.SelectedRows.Count > 0 AndAlso Not is_tree_row(dgv.SelectedRows(0)) Then
             ' Get the selected row
             Dim selectedRow As DataGridViewRow = dgv.SelectedRows(0)
             ' Update rotation values
@@ -5046,6 +5147,7 @@ fuckit:
 
     Public Sub selected_texture_changed(id As Integer)
         If id < 0 Then Return
+        If dgv.SelectedRows.Count > 0 AndAlso is_tree_row(dgv.SelectedRows(0)) Then Return
         Try
             If id > -1 Then
                 current_decal_lable.Text = current_decal_data_pnt.ToString
@@ -5085,8 +5187,40 @@ fuckit:
         'End If
         mouse.x = e.X
         mouse.y = e.Y
-        If mouse_pick_cb.Checked And e.Button = MouseButtons.Middle Then
+#If DEBUG Then
+        If e.Button = MouseButtons.Middle OrElse (mouse_pick_cb.Checked AndAlso e.Button = MouseButtons.Left) Then
+            update_log(String.Format("pick: {8} down at {0},{1} cb={2} picked_decal={3} picked_tree={4} selected_tree={5} decal={6} upton={7}",
+                                     e.X, e.Y, mouse_pick_cb.Checked, picked_decal, picked_tree, selected_tree, current_decal_data_pnt, upton.state, e.Button))
+        End If
+#End If
+        ' Terrain Editor trees: left click places in place mode, middle click selects a placed tree
+        If m_decal.Checked AndAlso upton.state = 0 Then
+            If tree_place_path <> "" AndAlso e.Button = MouseButtons.Left Then
+                request_ground_pick(e.X, e.Y)
+                Return
+            End If
+            If tree_place_path = "" AndAlso e.Button = MouseButtons.Middle AndAlso Not mouse_pick_cb.Checked Then
+                Dim ti = tree_at_screen(e.X, e.Y)
+                If ti >= 0 Then
+                    selected_tree = ti
+                    select_tree_row(ti)
+                    center_on_tree(ti)
+                    Return
+                End If
+            End If
+        End If
+        Dim pick_click = mouse_pick_cb.Checked AndAlso (e.Button = MouseButtons.Middle OrElse e.Button = MouseButtons.Left)
+        If pick_click AndAlso picked_tree > -1 AndAlso picked_tree < placed_trees.Count Then
+            selected_tree = picked_tree
+            picked_tree = -1
+            mouse_pick_cb.Checked = False
+            select_tree_row(selected_tree)
+            center_on_tree(selected_tree)
+            Return
+        End If
+        If pick_click Then
             If picked_decal > -1 Then
+                selected_tree = -1      ' the handles now work on the decal
                 current_decal_data_pnt = picked_decal
                 picked_decal = -1
 
@@ -5128,6 +5262,12 @@ fuckit:
     Private Sub pb1_MouseMove(sender As Object, e As MouseEventArgs) Handles pb1.MouseMove
         m_mouse.x = e.X
         m_mouse.y = e.Y
+        If M_DOWN AndAlso m_decal.Checked AndAlso selected_tree >= 0 AndAlso upton.state >= 1 AndAlso upton.state <= 10 Then
+            edit_selected_tree(upton.state, mouse.x - m_mouse.x, mouse.y - m_mouse.y, Cam_X_angle, view_radius, mouse_speed_global)
+            mouse.x = m_mouse.x
+            mouse.y = m_mouse.y
+            Return
+        End If
         If M_DOWN And upton.state > 0 And upton.state < 5 Then
             scale_decal_xyz()
             Return
@@ -5553,6 +5693,12 @@ fuckit:
                     draw_scene()
                 End If
 
+                If tree_browser IsNot Nothing AndAlso tree_browser.Visible Then
+                    tree_browser.update_preview()   ' Terrain Editor > Trees... preview, needs the 3D view's GL context
+                End If
+                If model_browser IsNot Nothing AndAlso model_browser.Visible Then
+                    model_browser.update_preview()  ' Terrain Editor > Models...
+                End If
                 If frmPickDecal.Visible Then
                     frmPickDecal.Draw_Decal_Cells() ' Call the drawcentersquare function here
                 End If
@@ -5573,6 +5719,31 @@ fuckit:
         pan_thread.Name = "mouse updater"
         pan_thread.Priority = ThreadPriority.Normal
         pan_thread.Start()
+#If DEBUG Then
+        ' Test switch: --tree-browser=<vegetation/....srt> opens Trees... with that tree selected
+        Dim tb = Environment.GetCommandLineArgs().FirstOrDefault(Function(a) a.StartsWith("--tree-browser="))
+        If tb IsNot Nothing Then
+            show_tree_browser()
+            tree_browser.select_tree(tb.Substring(15))
+        End If
+        ' Test switch: --model-browser=<content/....model> opens Models... with that model selected
+        Dim mb = Environment.GetCommandLineArgs().FirstOrDefault(Function(a) a.StartsWith("--model-browser="))
+        If mb IsNot Nothing Then
+            show_model_browser()
+            model_browser.select_tree(mb.Substring(16))
+        End If
+        ' Test switch: --terrain-editor opens the Terrain Editor
+        If Environment.GetCommandLineArgs().Contains("--terrain-editor") AndAlso m_decal.Visible AndAlso Not m_decal.Checked Then m_decal.PerformClick()
+        ' Test switch: --mouse-pick ticks Mouse Pick; the 3D panel's handle goes to the log for posted test clicks
+        If Environment.GetCommandLineArgs().Contains("--mouse-pick") Then mouse_pick_cb.Checked = True
+        update_log("pb1 hwnd " + pb1.Handle.ToInt64().ToString())
+        ' Test switch: --place-at-center=<vegetation/....srt> places that tree where the middle of the view hits the ground
+        Dim pc = Environment.GetCommandLineArgs().FirstOrDefault(Function(a) a.StartsWith("--place-at-center="))
+        If pc IsNot Nothing Then
+            tree_place_path = pc.Substring(18)
+            request_ground_pick(pb1.Width \ 2, pb1.Height \ 2)
+        End If
+#End If
     End Sub
 #End Region
 
@@ -8163,6 +8334,71 @@ fuckit:
         If stop_updating Then draw_scene()
     End Sub
 
+    ' "Baked Shadow Map" sub menu under Set Shadow Quality: size of the baked environment shadow map
+    Private Sub make_baked_shadow_menu()
+        Dim root As New ToolStripMenuItem("Baked Shadow Map")
+        root.Name = "m_baked_shadow_size"
+        For Each s In {0, 2048, 4096, 8192, 16384}
+            Dim it As New ToolStripMenuItem(If(s = 0, "Off", s.ToString + " x " + s.ToString))
+            it.Tag = s
+            it.Checked = (s = My.Settings.baked_shadow_size)
+            AddHandler it.Click, AddressOf baked_shadow_size_Click
+            root.DropDownItems.Add(it)
+        Next
+        Dim at = m_UI_settings.DropDownItems.IndexOf(m_shadowQuality)
+        m_UI_settings.DropDownItems.Insert(at + 1, root)
+    End Sub
+
+    ' Terrain Editor > Trees...: shown next to the Terrain Editor menu while the editor is open
+    Private WithEvents m_trees As ToolStripMenuItem
+    Public tree_browser As frmTreeBrowser
+    Private WithEvents m_models As ToolStripMenuItem
+    Public model_browser As frmTreeBrowser
+    Private Sub make_trees_menu()
+        m_trees = New ToolStripMenuItem("Trees...")
+        m_trees.Name = "m_trees"
+        m_trees.Alignment = ToolStripItemAlignment.Right
+        m_trees.ForeColor = m_donate.ForeColor              ' the same orange, bold, as DONATE
+        m_trees.Font = New Font(m_donate.Font, FontStyle.Bold)
+        m_trees.Visible = False
+        MM.Items.Insert(MM.Items.IndexOf(m_decal), m_trees)
+        ' Models... (pillboxes, field guns), right of Trees...
+        m_models = New ToolStripMenuItem("Models...")
+        m_models.Name = "m_models"
+        m_models.Alignment = ToolStripItemAlignment.Right
+        m_models.ForeColor = m_donate.ForeColor
+        m_models.Font = New Font(m_donate.Font, FontStyle.Bold)
+        m_models.Visible = False
+        MM.Items.Insert(MM.Items.IndexOf(m_trees), m_models)
+    End Sub
+    Private Sub m_models_Click(sender As Object, e As EventArgs) Handles m_models.Click
+        show_model_browser()
+    End Sub
+    Public Sub show_model_browser()
+        If model_browser Is Nothing OrElse model_browser.IsDisposed Then model_browser = New frmTreeBrowser(True)
+        If Not model_browser.Visible Then model_browser.Show(Me)
+        model_browser.BringToFront()
+    End Sub
+    Private Sub m_trees_Click(sender As Object, e As EventArgs) Handles m_trees.Click
+        show_tree_browser()
+    End Sub
+    Public Sub show_tree_browser()
+        If tree_browser Is Nothing OrElse tree_browser.IsDisposed Then tree_browser = New frmTreeBrowser
+        If Not tree_browser.Visible Then tree_browser.Show(Me)
+        tree_browser.BringToFront()
+    End Sub
+
+    Private Sub baked_shadow_size_Click(sender As Object, e As EventArgs)
+        Dim it = DirectCast(sender, ToolStripMenuItem)
+        For Each o As ToolStripMenuItem In it.GetCurrentParent().Items
+            o.Checked = (o Is it)
+        Next
+        My.Settings.baked_shadow_size = CInt(it.Tag)
+        My.Settings.Save()
+        baked_dirty = True
+        If stop_updating Then draw_scene()
+    End Sub
+
     Private Sub m_shadow_preview_Click(sender As Object, e As EventArgs) Handles m_shadow_preview.Click
         If stop_updating Then draw_scene()
 
@@ -8190,6 +8426,8 @@ fuckit:
     Private Sub m_decal_Click(sender As Object, e As EventArgs) Handles m_decal.Click
         If m_decal.Checked Then
             m_decal.ForeColor = Color.Red
+            m_trees.Visible = True
+            m_models.Visible = True
             upton.position = New Point(pb1.Width - 150, -210)
             upton.state = 0
             decal_panel.Dock = DockStyle.Fill
@@ -8199,10 +8437,23 @@ fuckit:
             'make_test_decal(0)
         Else
             m_decal.ForeColor = Color.Black
+            m_trees.Visible = False
+            m_models.Visible = False
+            tree_place_path = ""
+            selected_tree = -1
+            notify_place_mode()
+            close_terrain_windows()
             decal_panel.Visible = False
             TC1.Visible = True
         End If
         gl_busy = False
+    End Sub
+
+    ' Leaving the Terrain Editor: its windows (trees, decal textures, later models) go too
+    Private Sub close_terrain_windows()
+        If tree_browser IsNot Nothing AndAlso Not tree_browser.IsDisposed Then tree_browser.Hide()
+        If model_browser IsNot Nothing AndAlso Not model_browser.IsDisposed Then model_browser.Hide()
+        If Application.OpenForms.OfType(Of frmPickDecal)().Any() Then frmPickDecal.Hide()
     End Sub
 
     Private Sub m_new_Click(sender As Object, e As EventArgs) Handles m_new.Click
@@ -8235,6 +8486,11 @@ fuckit:
     End Sub
 
     Private Sub m_delete_Click(sender As Object, e As EventArgs) Handles m_delete.Click
+        If dgv.SelectedRows.Count > 0 AndAlso is_tree_row(dgv.SelectedRows(0)) Then
+            selected_tree = dgv.SelectedRows(0).Index - decal_matrix_list.Count
+            delete_selected_tree()
+            Return
+        End If
         Try
             updateEvent.Reset()
             Thread.Sleep(100)
@@ -8621,6 +8877,7 @@ outta_here:
     Dim d_line_count As Integer
 
     Private Sub d_move_up_Click(sender As Object, e As EventArgs) Handles d_move_up.Click
+        If dgv.SelectedRows.Count > 0 AndAlso is_tree_row(dgv.SelectedRows(0)) Then Return  ' trees have no draw order
         updateEvent.Reset()
         Thread.Sleep(100)
         If dgv.SelectedRows.Count > 0 Then
@@ -8650,12 +8907,13 @@ outta_here:
     End Sub
 
     Private Sub d_move_down_Click(sender As Object, e As EventArgs) Handles d_move_down.Click
+        If dgv.SelectedRows.Count > 0 AndAlso is_tree_row(dgv.SelectedRows(0)) Then Return  ' trees have no draw order
         updateEvent.Reset()
         Thread.Sleep(100)
         If dgv.SelectedRows.Count > 0 Then
             Dim rowIndex As Integer = dgv.SelectedRows(0).Index
 
-            If rowIndex < dgv.Rows.Count - 1 Then
+            If rowIndex < decal_matrix_list.Count - 1 Then   ' decals stay above the tree rows
                 ' Move the row in the DataGridView
                 Dim rowToMove As DataGridViewRow = dgv.Rows(rowIndex)
                 dgv.Rows.RemoveAt(rowIndex)
@@ -8855,6 +9113,11 @@ outta_here:
 
     ' Handles the click event of the copy_Decal_btn button.
     Private Sub copy_Decal_btn_Click(sender As Object, e As EventArgs) Handles copy_Decal_btn.Click
+        If dgv.SelectedRows.Count > 0 AndAlso is_tree_row(dgv.SelectedRows(0)) Then
+            selected_tree = dgv.SelectedRows(0).Index - decal_matrix_list.Count
+            copy_selected_tree()
+            Return
+        End If
         ' Reset the update event before performing operations
         updateEvent.Reset()
         ' Pause briefly to ensure any ongoing operations are completed
@@ -10011,6 +10274,81 @@ outta_here:
         For Each column As DataGridViewColumn In dgv.Columns
             column.SortMode = DataGridViewColumnSortMode.NotSortable
         Next
+        tidy_decal_grid()
+    End Sub
+
+    ' Decal list layout: only Name and Type show, sized to the panel. The other columns hold the
+    ' transforms and are still saved (by column name) to decal_layout.csv.
+    Public Sub tidy_decal_grid()
+        With dgv
+            For Each c As DataGridViewColumn In .Columns
+                c.Visible = (c.Name = "DecalName" OrElse c.Name = "DecalID")
+                c.SortMode = DataGridViewColumnSortMode.NotSortable
+            Next
+            If .Columns.Contains("DecalName") Then
+                .Columns("DecalName").HeaderText = "Name"
+                .Columns("DecalName").FillWeight = 78
+            End If
+            If .Columns.Contains("DecalID") Then
+                .Columns("DecalID").HeaderText = "Type"
+                .Columns("DecalID").FillWeight = 22
+            End If
+            .RowHeadersVisible = False
+            .AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            .ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing
+            .ColumnHeadersHeight = 22
+            .EnableHeadersVisualStyles = False
+            .ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(48, 48, 48)
+            .ColumnHeadersDefaultCellStyle.ForeColor = Color.White
+            .Left = 0
+            .Width = decal_panel.ClientSize.Width
+            .Height = Math.Max(60, decal_panel.ClientSize.Height - .Top)
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right Or AnchorStyles.Bottom
+        End With
+    End Sub
+
+    ' Tree rows show the tree's name and "Tree" (green), model rows "Model" (khaki); decal rows show "Decal"
+    Private Sub dgv_CellFormatting(sender As Object, e As DataGridViewCellFormattingEventArgs) Handles dgv.CellFormatting
+        If e.RowIndex < 0 OrElse e.ColumnIndex < 0 Then Return
+        Dim r = dgv.Rows(e.RowIndex)
+        Dim tree = is_tree_row(r)
+        Dim col = dgv.Columns(e.ColumnIndex).Name
+        If col = "DecalID" Then
+            e.Value = If(tree, If(is_model_row(r), "Model", "Tree"), "Decal")
+            e.FormattingApplied = True
+        ElseIf col = "DecalName" AndAlso tree AndAlso e.Value IsNot Nothing Then
+            e.Value = frmTreeBrowser.item_name(e.Value.ToString())
+            e.FormattingApplied = True
+        End If
+        If tree Then e.CellStyle.ForeColor = If(is_model_row(r), Color.FromArgb(170, 130, 60), Color.FromArgb(40, 120, 40))
+    End Sub
+
+    ' Tree rows, after the decal rows, one per placed tree; the selected tree's row is selected.
+    Public Sub sync_tree_rows()
+        If dgv.Columns.Count = 0 Then SetupDataGridView()
+        For r = dgv.Rows.Count - 1 To 0 Step -1
+            If is_tree_row(dgv.Rows(r)) Then dgv.Rows.RemoveAt(r)
+        Next
+        For Each t In placed_trees
+            Dim i = dgv.Rows.Add()
+            fill_tree_row(dgv.Rows(i), t)
+        Next
+        select_tree_row(selected_tree)
+    End Sub
+
+    Public Sub update_tree_row(i As Integer)
+        Dim r = decal_matrix_list.Count + i
+        If i < 0 OrElse i >= placed_trees.Count OrElse r >= dgv.Rows.Count Then Return
+        fill_tree_row(dgv.Rows(r), placed_trees(i))
+    End Sub
+
+    Public Sub select_tree_row(i As Integer)
+        Dim r = decal_matrix_list.Count + i
+        If i < 0 OrElse r >= dgv.Rows.Count Then Return
+        dgv.ClearSelection()
+        dgv.Rows(r).Selected = True
+        dgv.FirstDisplayedScrollingRowIndex = r
+        current_decal_lable.Text = "tree"
     End Sub
 
     ' Helper function to add columns to the DataGridView
@@ -10037,6 +10375,15 @@ outta_here:
     End Sub
 
     Private Sub dgv_CellClick(sender As Object, e As DataGridViewCellEventArgs) Handles dgv.CellClick
+        If dgv.SelectedRows.Count = 0 Then Return
+        ' A Terrain Editor tree row: the handles now work on that tree
+        If is_tree_row(dgv.SelectedRows(0)) Then
+            selected_tree = dgv.SelectedRows(0).Index - decal_matrix_list.Count
+            current_decal_lable.Text = "tree"
+            d_texture_name.Text = IO.Path.GetFileNameWithoutExtension(Convert.ToString(dgv.SelectedRows(0).Cells("DecalName").Value))
+            Return
+        End If
+        selected_tree = -1
         ' Check if the left mouse button is pressed
         current_decal_lable.Text = dgv.SelectedRows(0).Index
         d_texture_name.Text = dgv.SelectedRows(0).Cells("DecalName").Value

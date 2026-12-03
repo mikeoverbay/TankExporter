@@ -783,7 +783,7 @@ Partial Class frmMain
         Me.m_decal.CheckOnClick = True
         Me.m_decal.Name = "m_decal"
         Me.m_decal.Size = New System.Drawing.Size(74, 23)
-        Me.m_decal.Text = "Decal Tool"
+        Me.m_decal.Text = "Terrain Editor"
         Me.m_decal.Visible = False
         '
         'm_forums
