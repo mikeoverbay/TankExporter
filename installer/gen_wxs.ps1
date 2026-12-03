@@ -5,9 +5,11 @@ Generates installer\TankExporter.wxs from a Release build folder and builds the 
     (needs: dotnet tool install --global wix --version 5.0.2
             wix extension add -g WixToolset.UI.wixext/5.0.2)
 
-Installs to Program Files\Tank Exporter (64-bit Program Files for -Platform x64). The UpgradeCode never
-changes, so a new version replaces the old one. Left out of the package: debug symbols and API docs
-(.pdb, .xml), source files, and TheItemList.xml (a fresh install builds its own from the game files).
+Installs to Program Files\Coffee_\Tank Exporter (64-bit Program Files for -Platform x64), with a
+Start menu shortcut under Coffee_ and a desktop shortcut, like the old Setup1.vdproj. The UpgradeCode never
+changes, so a new version replaces the old one. Left out of the package: debug symbols, the API docs
+next to the DLLs (.pdb, root .xml) and source files. resources\XMLdata\TheItemList.xml IS shipped: the
+app needs it at startup and only rebuilds it when it is missing or the game folder changes.
 #>
 param(
     [ValidateSet('x64', 'x86')][string]$Platform = 'x64',
@@ -22,11 +24,13 @@ $msi = Join-Path $PSScriptRoot 'TankExporter_Setup.msi'
 if (-not (Test-Path -LiteralPath (Join-Path $src '!_Tank Exporter.exe'))) { throw "No Release build in $src" }
 
 $excludeDirs = @('obj', 'bin', 'visual_importer', 'Modules', 'Forms', 'My Project', 'tanks')
-$excludeExt = @('.pdb', '.xml', '.exp', '.lib', '.vb', '.vbproj')
+$excludeExt = @('.pdb', '.exp', '.lib', '.vb', '.vbproj')
 $files = Get-ChildItem -LiteralPath $src -Recurse -File | Where-Object {
     $rel = $_.FullName.Substring($src.Length + 1)
     -not ($excludeDirs -contains $rel.Split('\')[0]) -and
     -not ($excludeExt -contains $_.Extension.ToLower()) -and
+    # .xml next to the DLLs is API documentation; .xml under resources is data (TheItemList.xml is required).
+    -not ($_.Extension -eq '.xml' -and -not $rel.Contains('\')) -and
     -not ($_.Name -like 'Turret_*')
 }
 
@@ -38,10 +42,27 @@ $sb = New-Object System.Text.StringBuilder
 [void]$sb.AppendLine('    <MajorUpgrade DowngradeErrorMessage="A newer version of Tank Exporter is already installed." />')
 [void]$sb.AppendLine('    <MediaTemplate EmbedCab="yes" />')
 [void]$sb.AppendLine('    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />')
+# Without this WiX shows its own placeholder text ("Lorem ipsum") on the license page.
+$license = Join-Path $PSScriptRoot 'License.rtf'
+if (-not (Test-Path -LiteralPath $license)) { throw "Missing $license" }
+[void]$sb.AppendLine("    <WixVariable Id=`"WixUILicenseRtf`" Value=`"$([Security.SecurityElement]::Escape($license))`" />")
+# Same as the old Setup1.vdproj: tank icon and description in Apps & Features.
+$icon = Join-Path $root '!_Tank Exporter\tank.ico'
+[void]$sb.AppendLine("    <Icon Id=`"tank.ico`" SourceFile=`"$([Security.SecurityElement]::Escape($icon))`" />")
+[void]$sb.AppendLine('    <Property Id="ARPPRODUCTICON" Value="tank.ico" />')
+[void]$sb.AppendLine('    <Property Id="ARPCOMMENTS" Value="WoT Middle ware to edit tank models" />')
+[void]$sb.AppendLine('    <Property Id="ARPCONTACT" Value="Coffee_" />')
 [void]$sb.AppendLine('    <Feature Id="Main" Title="Tank Exporter" Level="1">')
 [void]$sb.AppendLine('      <ComponentGroupRef Id="AppFiles" />')
 [void]$sb.AppendLine('    </Feature>')
+# Same layout as the old Setup1.vdproj: Program Files\Coffee_\Tank Exporter, a Coffee_ folder in the
+# Start menu with a "Tank Exporter" shortcut, and a "Start Tank Exporter" shortcut on the desktop.
+[void]$sb.AppendLine('    <StandardDirectory Id="ProgramMenuFolder">')
+[void]$sb.AppendLine('      <Directory Id="MenuCoffee" Name="Coffee_" />')
+[void]$sb.AppendLine('    </StandardDirectory>')
+[void]$sb.AppendLine('    <StandardDirectory Id="DesktopFolder" />')
 [void]$sb.AppendLine('    <StandardDirectory Id="ProgramFiles6432Folder">')
+[void]$sb.AppendLine('     <Directory Id="CoffeeFolder" Name="Coffee_">')
 [void]$sb.AppendLine('      <Directory Id="INSTALLFOLDER" Name="Tank Exporter">')
 $dirTree = @{ '' = [ordered]@{ Id = 'INSTALLFOLDER'; Children = [ordered]@{} } }
 $comp = New-Object System.Text.StringBuilder
@@ -60,7 +81,8 @@ foreach ($f in $files) {
     }
     $i++
     [void]$comp.AppendLine("    <Component Id=`"C$i`" Directory=`"$($node.Id)`" Guid=`"*`">")
-    [void]$comp.AppendLine("      <File Id=`"F$i`" Source=`"$([Security.SecurityElement]::Escape($f.FullName))`" KeyPath=`"yes`" />")
+    $fid = if ($parts.Length -eq 1 -and $f.Name -eq '!_Tank Exporter.exe') { 'MainExe' } else { "F$i" }
+    [void]$comp.AppendLine("      <File Id=`"$fid`" Source=`"$([Security.SecurityElement]::Escape($f.FullName))`" KeyPath=`"yes`" />")
     [void]$comp.AppendLine('    </Component>')
 }
 function Write-Dirs($node, $indent) {
@@ -73,9 +95,17 @@ function Write-Dirs($node, $indent) {
 }
 Write-Dirs $dirTree[''] '        '
 [void]$sb.AppendLine('      </Directory>')
+[void]$sb.AppendLine('     </Directory>')
 [void]$sb.AppendLine('    </StandardDirectory>')
 [void]$sb.AppendLine('    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">')
 [void]$sb.Append($comp.ToString())
+# Shortcuts get their own component with a HKCU key path (Windows Installer rules ICE43 / ICE57).
+[void]$sb.AppendLine('    <Component Id="Shortcuts" Directory="MenuCoffee" Guid="*">')
+[void]$sb.AppendLine('      <Shortcut Id="MenuShortcut" Name="Tank Exporter" Target="[#MainExe]" WorkingDirectory="INSTALLFOLDER" Icon="tank.ico" />')
+[void]$sb.AppendLine('      <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Start Tank Exporter" Target="[#MainExe]" WorkingDirectory="INSTALLFOLDER" Icon="tank.ico" />')
+[void]$sb.AppendLine('      <RemoveFolder Id="RemoveMenuCoffee" On="uninstall" />')
+[void]$sb.AppendLine('      <RegistryValue Root="HKCU" Key="Software\Coffee_\Tank Exporter" Name="shortcuts" Type="integer" Value="1" KeyPath="yes" />')
+[void]$sb.AppendLine('    </Component>')
 [void]$sb.AppendLine('    </ComponentGroup>')
 [void]$sb.AppendLine('  </Package>')
 [void]$sb.AppendLine('</Wix>')
@@ -84,7 +114,8 @@ Write-Dirs $dirTree[''] '        '
 if ($NoBuild) { return }
 
 $wix = Join-Path $env:USERPROFILE '.dotnet\tools\wix.exe'
-& $wix build $wxs -arch $Platform -ext WixToolset.UI.wixext -o $msi
+# TankExporter.wxl: the Blender notice on the Welcome page.
+& $wix build $wxs -arch $Platform -ext WixToolset.UI.wixext -loc (Join-Path $PSScriptRoot 'TankExporter.wxl') -culture en-US -o $msi
 if ($LASTEXITCODE -ne 0) { throw "wix build failed ($LASTEXITCODE)" }
 $m = Get-Item $msi
 "MSI: $($m.FullName)  $([math]::Round($m.Length / 1MB)) MB"

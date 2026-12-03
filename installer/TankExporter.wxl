@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text changes to the standard WiX installer pages. gen_wxs.ps1 passes this file to wix build with -loc. -->
+<WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="WelcomeDlgDescription" Value="The Setup Wizard will install [ProductName] on your computer.&#13;&#10;&#13;&#10;REQUIRED: Blender 4.2 or newer, for FBX, OBJ, STL and 3MF import and export. It is free from blender.org and not included here." />
+</WixLocalization>
