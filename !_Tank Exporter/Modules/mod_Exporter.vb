@@ -897,6 +897,11 @@ Module mod_Exporter
             '===================================================================
             process_fbx_data()
             '===================================================================
+            ' Debug builds: record which part ended up in each slot (the writer pairs slot i with _group(i)).
+            For i = 1 To fbxgrp.Length - 1
+                test_log(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fbx_texture_log.txt"),
+                         "slot " & i & " = " & If(fbxgrp(i).name, "(empty)") & vbCrLf)
+            Next
 
             For i = 1 To object_count - 1
                 tank_center_X += _object(i).center_x

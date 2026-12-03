@@ -20,7 +20,6 @@ Imports System.Threading
 Imports System.Data
 Imports Skill.FbxSDK
 Imports Skill.FbxSDK.IO
-Imports cttools
 Imports System.Data.Common
 Imports System.Reflection
 
@@ -102,15 +101,23 @@ Module modToLists
             comp.vertices(i).weight_2 = fbxgrp(fbx_id).vertices(i).weight_2
             comp.vertices(i).weight_3 = fbxgrp(fbx_id).vertices(i).weight_3
             comp.vertices(i).weight_4 = fbxgrp(fbx_id).vertices(i).weight_4
-            ' packed fields lost in FBX round-trip — carry forward from original load
-            If _group(fbx_id).vertices(i) Is Nothing Then
-                vc = i
-                comp.vert_cnt = vc
-                Exit For
+            ' Tangent and bitangent from create_TBNS. The hull/turret/gun writer packs these; without
+            ' them every written vertex had a zero tangent and bitangent (0x007f7f7f).
+            comp.vertices(i).tx = fbxgrp(fbx_id).vertices(i).tx
+            comp.vertices(i).ty = fbxgrp(fbx_id).vertices(i).ty
+            comp.vertices(i).tz = fbxgrp(fbx_id).vertices(i).tz
+            comp.vertices(i).bnx = fbxgrp(fbx_id).vertices(i).bnx
+            comp.vertices(i).bny = fbxgrp(fbx_id).vertices(i).bny
+            comp.vertices(i).bnz = fbxgrp(fbx_id).vertices(i).bnz
+            ' Packed fields from the original load (the chassis writer uses them). A part with more
+            ' vertices than the original simply has none for the extra ones; the vertex count is no
+            ' longer cut there, which used to leave indices pointing past the written vertices.
+            If fbx_id < _group.Length AndAlso _group(fbx_id).vertices IsNot Nothing AndAlso
+               i < _group(fbx_id).vertices.Length AndAlso _group(fbx_id).vertices(i) IsNot Nothing Then
+                comp.vertices(i).n = _group(fbx_id).vertices(i).n
+                comp.vertices(i).t = _group(fbx_id).vertices(i).t
+                comp.vertices(i).bn = _group(fbx_id).vertices(i).bn
             End If
-            comp.vertices(i).n = _group(fbx_id).vertices(i).n
-            comp.vertices(i).t = _group(fbx_id).vertices(i).t
-            comp.vertices(i).bn = _group(fbx_id).vertices(i).bn
         Next
 
         ' Fix 2 & 3: UV2 extraction now uses vc (authoritative count) as loop bound.

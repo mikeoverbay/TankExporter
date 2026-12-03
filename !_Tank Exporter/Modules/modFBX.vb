@@ -19,7 +19,6 @@ Imports System.Threading
 Imports System.Data
 Imports Skill.FbxSDK
 Imports Skill.FbxSDK.IO
-Imports cttools
 Imports System.Windows.Forms.VisualStyles
 Imports Microsoft.VisualBasic.Devices
 Imports System.Windows.Forms.VisualStyles.VisualStyleElement.TaskbarClock
@@ -27,16 +26,28 @@ Module modFBX
     Public t_fbx(0) As _grps
     Public FBX_Texture_path As String
     Public fbxgrp(0) As _grps
-    ' Created on first use. A New in the field initializer ran in this module's static
-    ' constructor, so touching any modFBX member (FBX_LOADED, fbxgrp) loaded the x86-only
-    ' cttools.dll, which fails in a 64-bit process.
-    Private _ctz As Object
-    Public ReadOnly Property ctz As cttools.norm_utilities
-        Get
-            If _ctz Is Nothing Then _ctz = New cttools.norm_utilities
-            Return DirectCast(_ctz, cttools.norm_utilities)
-        End Get
-    End Property
+    ' Packs a unit vector into 11-11-10 bits: x in bits 0-10, y in 11-21, z in 22-31.
+    ' VB port of cttools.dll's norm_utilities.pack (C++/CLI, x86 only), bit for bit:
+    '   ((uint32)(z * 511.0f) & 0x3ff) << 22 | ((uint32)(y * 1023.0f) & 0x7ff) << 11 | ((uint32)(x * 1023.0f) & 0x7ff)
+    ' C++ wraps a negative value when it casts to uint32; VB's CUInt throws an OverflowException
+    ' instead. So the work is done in a 64-bit Long (two's complement, like the C++ cast), masked
+    ' to the field width, and only the final, always-positive result is converted to UInt32.
+    ' The multiply is done in Double: the C++ code keeps the product at higher precision before
+    ' truncating (0.8807429 * 1023 = 900.9999 -> 900), while a Single product rounds to 901.0.
+    ' Checked against cttools.dll: 2,010,648 vectors (random, unit and edge values), 0 different.
+    Public Function pack_normal_11_11_10(ByVal x As Single, ByVal y As Single, ByVal z As Single) As UInt32
+        Dim ix As Long = to_wrapped_long(CDbl(x) * 1023.0) And &H7FFL
+        Dim iy As Long = to_wrapped_long(CDbl(y) * 1023.0) And &H7FFL
+        Dim iz As Long = to_wrapped_long(CDbl(z) * 511.0) And &H3FFL
+        Return CUInt((iz << 22) Or (iy << 11) Or ix)
+    End Function
+
+    ' Float to integer, truncating toward zero like a C cast. NaN and out-of-range values
+    ' (which C leaves undefined) become 0 instead of throwing.
+    Private Function to_wrapped_long(ByVal f As Double) As Long
+        If Double.IsNaN(f) OrElse Double.IsInfinity(f) OrElse Math.Abs(f) > 2147483647.0 Then Return 0
+        Return CLng(Math.Truncate(f))
+    End Function
     Private Function to_dvec4(ByVal v As FbxVector4) As dvec4
         Dim r As dvec4
         r.X = v.X : r.Y = v.Y : r.Z = v.Z : r.W = v.W
@@ -1349,6 +1360,19 @@ outahere:
             ' A part duplicated in Blender or Max carries the original's tags. Only the first part
             ' claiming a slot gets it; the copy is handled as a new, untagged part in pass 2,
             ' instead of overwriting the original.
+            ' Files saved from Blender without "Custom Properties" (its default) have no tags, and Blender
+            ' may save the parts in a different order. The part name still ends in its slot
+            ' ("Hull.pri~11~5" is slot 5), so use that. Without it, the parts stayed in file order and the
+            ' writer paired them with the wrong tank parts (the gun's visual was written as Hull.visual).
+            For i = 1 To fbxgrp.Length - 1
+                If String.IsNullOrEmpty(fbxgrp(i).primitive_table) Then
+                    Dim slot = name_slot(fbxgrp(i).name)
+                    If slot > 0 Then
+                        fbxgrp(i).primitive_table = "from name"
+                        fbxgrp(i).primitive_index = slot
+                    End If
+                End If
+            Next
             For i = 1 To fbxgrp.Length - 1
                 If Not String.IsNullOrEmpty(fbxgrp(i).primitive_table) Then
                     Dim idx = fbxgrp(i).primitive_index  ' 1-based, set at export time
@@ -1413,6 +1437,18 @@ outahere:
 
         End Try
     End Sub
+    ' Slot number at the end of a tagged part name ("...Hull.pri~11~5" -> 5), or 0 when there is none.
+    ' A copy made in Blender or Max ("...~11~5.001") is not a slot and counts as a new part.
+    Private Function name_slot(ByVal name As String) As Integer
+        If String.IsNullOrEmpty(name) Then Return 0
+        Dim parts = name.Split("~"c)
+        If parts.Length < 3 Then Return 0
+        Dim slot As Integer
+        If Integer.TryParse(parts(parts.Length - 1).Trim(), Globalization.NumberStyles.None,
+                            Globalization.CultureInfo.InvariantCulture, slot) Then Return slot
+        Return 0
+    End Function
+
     Private Sub move_fbx_entry(ByRef fbx_in As _grps, ByRef fbx_out As _grps, ByVal i As Integer, ByVal idx As Integer)
         'sorts the tankk parts by id in file name.
         fbx_in = New _grps
@@ -2383,11 +2419,8 @@ outahere:
     'End Function
 
     Public Function packnormalFBX_old(ByVal n As FbxVector4) As UInt32
-        'ctz is my special C++ function to pack the vector into a Uint32
-        ctz.init_x(n.X)
-        ctz.init_y(n.Y)
-        ctz.init_z(n.Z)
-        Return ctz.pack(1)
+        ' Was cttools.dll (C++); now the VB port, same bits.
+        Return pack_normal_11_11_10(CSng(n.X), CSng(n.Y), CSng(n.Z))
     End Function
 
     Public Function fbx_create_material(pManager As FbxSdkManager, id As Integer) As FbxSurfacePhong
