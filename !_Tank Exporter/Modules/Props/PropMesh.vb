@@ -149,7 +149,7 @@ Public Class PropMeshReader
                     If g_id < 0 OrElse g_id >= inds.Groups.Count Then Continue For
                     Dim grp = build_group(verts, inds, inds.Groups(g_id))
                     If grp Is Nothing Then Continue For
-                    read_material(index, pg.SelectSingleNode("material"), grp)
+                    If Not read_material(index, pg.SelectSingleNode("material"), grp) Then Continue For   ' collision / untextured: not loaded
                     For i = 0 To grp.Positions.Length - 1 Step 3
                         For k = 0 To 2
                             lo(k) = Math.Min(lo(k), grp.Positions(i + k))
@@ -224,18 +224,23 @@ Public Class PropMeshReader
         Return sb.ToString().Trim()
     End Function
 
-    Private Shared Sub read_material(index As PropPackageIndex, mat As XmlNode, grp As PropMeshGroup)
-        If mat Is Nothing Then Return
+    ' Fills grp from the material. Returns False for a part the game never draws: collision
+    ' geometry (e.g. "s_wall_0" on the guns) has no shader (<fx>) and no texture.
+    Private Shared Function read_material(index As PropPackageIndex, mat As XmlNode, grp As PropMeshGroup) As Boolean
+        If mat Is Nothing Then Return False
         Dim props As New List(Of XmlNode)
         For Each p As XmlNode In mat.SelectNodes("property")
             props.Add(p)
         Next
+        Dim fx = own_text(mat.SelectSingleNode("fx"))
         ' A material can point at an .mfm file instead of carrying its properties.
         Dim mfm = own_text(mat.SelectSingleNode("mfm"))
         If mfm <> "" AndAlso index.Contains(mfm) Then
-            For Each p As XmlNode In read_xml(index.ReadBytes(mfm)).SelectNodes("property")
+            Dim m = read_xml(index.ReadBytes(mfm))
+            For Each p As XmlNode In m.SelectNodes("property")
                 props.Add(p)
             Next
+            If fx = "" Then fx = own_text(m.SelectSingleNode("fx"))
         End If
         For Each p In props
             Dim name = own_text(p)
@@ -262,7 +267,8 @@ Public Class PropMeshReader
             End Select
         Next
         grp.Tiled = grp.TilePaths(0) <> ""
-    End Sub
+        Return fx <> "" AndAlso (grp.DiffusePath <> "" OrElse grp.Tiled)
+    End Function
 
     ' The visual names a texture as authored; the packages often hold only the converted .dds.
     Private Shared Function tex(index As PropPackageIndex, p As String) As String
