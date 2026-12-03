@@ -6,6 +6,8 @@
     <MediaTemplate EmbedCab="yes" />
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="C:\!_Tank Exporter\.claude\worktrees\musing-meninsky\installer\License.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="C:\!_Tank Exporter\.claude\worktrees\musing-meninsky\installer\Dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="C:\!_Tank Exporter\.claude\worktrees\musing-meninsky\installer\Banner.bmp" />
     <Icon Id="tank.ico" SourceFile="C:\!_Tank Exporter\.claude\worktrees\musing-meninsky\!_Tank Exporter\tank.ico" />
     <Property Id="ARPPRODUCTICON" Value="tank.ico" />
     <Property Id="ARPCOMMENTS" Value="WoT Middle ware to edit tank models" />

@@ -46,6 +46,13 @@ $sb = New-Object System.Text.StringBuilder
 $license = Join-Path $PSScriptRoot 'License.rtf'
 if (-not (Test-Path -LiteralPath $license)) { throw "Missing $license" }
 [void]$sb.AppendLine("    <WixVariable Id=`"WixUILicenseRtf`" Value=`"$([Security.SecurityElement]::Escape($license))`" />")
+# Installer artwork made from resources\splash.png (Sherman): Dialog.bmp 493x312 for the Welcome and
+# Finish pages (picture in the left 164 px), Banner.bmp 493x58 across the top of the other pages.
+foreach ($art in @(@('WixUIDialogBmp', 'Dialog.bmp'), @('WixUIBannerBmp', 'Banner.bmp'))) {
+    $artPath = Join-Path $PSScriptRoot $art[1]
+    if (-not (Test-Path -LiteralPath $artPath)) { throw "Missing $artPath" }
+    [void]$sb.AppendLine("    <WixVariable Id=`"$($art[0])`" Value=`"$([Security.SecurityElement]::Escape($artPath))`" />")
+}
 # Same as the old Setup1.vdproj: tank icon and description in Apps & Features.
 $icon = Join-Path $root '!_Tank Exporter\tank.ico'
 [void]$sb.AppendLine("    <Icon Id=`"tank.ico`" SourceFile=`"$([Security.SecurityElement]::Escape($icon))`" />")
