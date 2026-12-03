@@ -92,7 +92,42 @@ Module modTextures
         'frmMain.gl_stop = False
         Return id
     End Function
+    ' Textures the last FBX/OBJ texture export could not write (shown to the user at the end).
+    Private texture_write_failures As New List(Of String)
+
+    ' Saves the bound DevIL image as a PNG, replacing an older file. DevIL refuses to overwrite unless
+    ' IL_FILE_OVERWRITE is on, and other code turns that off, so re-exports used to keep stale textures.
+    ' The PNG is written under a temporary name first and then copied over, so an interrupted write
+    ' cannot leave a cut-off texture behind (a 16 KB T92_track_AM_hd.png lost the T92's track diffuse).
+    Private Function save_png_replacing(ByVal file_path As String) As Boolean
+        Dim tmp As String = file_path & ".writing"
+        Try
+            If File.Exists(tmp) Then File.Delete(tmp)
+            Il.ilEnable(Il.IL_FILE_OVERWRITE)
+            If Not Il.ilSave(Il.IL_PNG, tmp) Then
+                texture_write_failures.Add(Path.GetFileName(file_path) & " (DevIL error " & Il.ilGetError().ToString & ")")
+                Return False
+            End If
+            File.Copy(tmp, file_path, True)
+            File.Delete(tmp)
+            Return True
+        Catch ex As Exception
+            texture_write_failures.Add(Path.GetFileName(file_path) & " (" & ex.Message & ")")
+            Return False
+        End Try
+    End Function
+
+    Private Sub report_texture_write_failures()
+        If texture_write_failures.Count = 0 Then Return
+        MsgBox("These textures could not be written. If one is open in another program, close it and export again:" &
+               vbCrLf & vbCrLf & String.Join(vbCrLf, texture_write_failures.Take(15)) &
+               If(texture_write_failures.Count > 15, vbCrLf & "...and " & (texture_write_failures.Count - 15).ToString & " more", ""),
+               MsgBoxStyle.Exclamation, "Texture export")
+        texture_write_failures.Clear()
+    End Sub
+
     Public Sub export_primitive_fbx_textures()
+        texture_write_failures.Clear()
 
 
         Dim ar = Path.GetFileNameWithoutExtension(frmMain.OpenFileDialog1.FileName).Split("~")
@@ -214,9 +249,11 @@ Module modTextures
 
         frmMain.info_Label.Visible = False
         stop_updating = False
+        report_texture_write_failures()
 
     End Sub
     Public Sub export_fbx_textures(ByVal AC As Boolean, flipy As Byte)
+        texture_write_failures.Clear()
 
         Dim ar() As String
         If PRIMITIVES_MODE Then
@@ -301,6 +338,7 @@ Module modTextures
         End Try
         updateEvent.Set()
         G_Buffer.init()
+        report_texture_write_failures()
 
     End Sub
 
@@ -395,9 +433,9 @@ Module modTextures
 
         Gl.glFinish()
         If BAKE_CAMO = 0 Then
-            Il.ilSave(Il.IL_PNG, save_path + "_CAMO.png") ' save to temp
+            save_png_replacing(save_path + "_CAMO.png")
         Else
-            Il.ilSave(Il.IL_PNG, save_path + ".png") ' save to temp
+            save_png_replacing(save_path + ".png")
 
         End If
         Gl.glDisable(Gl.GL_TEXTURE_2D)
@@ -570,7 +608,7 @@ save_it:
         Gl.glFinish()
 
         Gl.glFinish()
-        Il.ilSave(Il.IL_PNG, save_path + ".png") ' save to temp
+        save_png_replacing(save_path + ".png")
         Gl.glDisable(Gl.GL_TEXTURE_2D)
         Gdi.SwapBuffers(pb2_hDC)
         Il.ilBindImage(0)
@@ -739,7 +777,7 @@ save_it:
         Gl.glFinish()
 
         Gl.glFinish()
-        Il.ilSave(Il.IL_PNG, save_path + ".png") ' save to temp
+        save_png_replacing(save_path + ".png")
         Gl.glDisable(Gl.GL_TEXTURE_2D)
         Gdi.SwapBuffers(pb2_hDC)
         Il.ilBindImage(0)
@@ -840,7 +878,7 @@ save_it:
         Gl.glFinish()
 
         Gl.glFinish()
-        Il.ilSave(Il.IL_PNG, save_path + ".png") ' save to temp
+        save_png_replacing(save_path + ".png")
         Gl.glDisable(Gl.GL_TEXTURE_2D)
         Gdi.SwapBuffers(pb2_hDC)
         Il.ilBindImage(0)
