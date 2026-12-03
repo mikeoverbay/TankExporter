@@ -203,7 +203,8 @@ Module modDecals
             Gl.glLoadIdentity()
 
             ' Apply transformations in the correct order:
-            Gl.glTranslatef(Me.Translate.X, Me.Translate.Y, Me.Translate.Z)
+            ' The layout was made on the old terrain: follow the new ground's height (0 on the old terrain).
+            Gl.glTranslatef(Me.Translate.X, Me.Translate.Y + decal_ground_shift(Me.Translate.X, Me.Translate.Z), Me.Translate.Z)
             Gl.glMultMatrixf(Me.ZRotateMatrix)        ' Apply rotation around Z axis
             Gl.glMultMatrixf(Me.YRotateMatrix)        ' Apply rotation around Y axis
             Gl.glMultMatrixf(Me.XRotateMatrix)        ' Apply rotation around X axis

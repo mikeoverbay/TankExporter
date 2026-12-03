@@ -417,6 +417,10 @@
     <Compile Include="Modules\mod_Exporter.vb" />
     <Compile Include="Modules\mod_FindTankParts.vb" />
     <Compile Include="Modules\modDecals.vb" />
+    <Compile Include="Modules\modGround.vb" />
+    <Compile Include="Ground\GroundGL.vb" />
+    <Compile Include="Ground\GroundScene.vb" />
+    <Compile Include="Ground\GroundTiles.vb" />
     <Compile Include="Modules\modFBX.vb" />
     <Compile Include="Modules\Props\modPropModels.vb" />
     <Compile Include="Modules\Props\PropMesh.vb" />
@@ -789,6 +793,12 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Include="shaders\tree_vertex.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\groundShader_fragment.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\groundShader_vertex.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Include="shaders\terrainShader_fragment.glsl">

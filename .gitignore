@@ -32,3 +32,6 @@ $tf*/
 .vs/
 
 *.msi
+
+# Ground Editor: kept on this PC only, not on GitHub (full history on local branch claude/wot-terrain-ground)
+/GroundEditor/

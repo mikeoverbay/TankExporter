@@ -13,7 +13,7 @@ Module modXmodelLoader
     End Sub
     Public Sub load_binary_models()
         cube_draw_id = load_binary_model(Application.StartupPath + "\resources\models\cube.te")
-        terrain_modelId = load_binary_model(Application.StartupPath + "\resources\models\terrain.te")
+        ' terrain: see frmMain.load_terrain (game terrain tiles; terrain.te only as the fallback)
         dome_modelId = load_binary_model(Application.StartupPath + "\resources\models\dome.te")
 
     End Sub

@@ -22,6 +22,7 @@ Module shader_loader
         Public FXAA_shader As Integer
         Public gaussian_shader As Integer
         Public gDetail_shader As Integer
+        Public groundShader_shader As Integer
         Public mixer_shader As Integer
         Public normal_shader As Integer
         Public r2mono_shader As Integer

@@ -927,6 +927,10 @@ done:
         Else
             m_decal.Visible = False
         End If
+        ' File > Ground Editor... (separate exe; the ground is rebuilt when it closes)
+        Dim m_ground_editor As New ToolStripMenuItem("Ground Editor...")
+        AddHandler m_ground_editor.Click, Sub() open_ground_editor()
+        m_file.DropDownItems.Insert(m_file.DropDownItems.IndexOf(m_enable_tarrain_decals) + 1, m_ground_editor)
         '===================================================================================
         info_Label.Text = "loading terrain, textures, creating shadow texture, ect..."
         SetupDataGridView()
@@ -1197,10 +1201,12 @@ done:
     End Sub
     Private Sub load_terrain()
         Dim iPath As String = Application.StartupPath + "\resources\models\"
-        'terrain_modelId = get_X_model(iPath + "terrain.x") '===========================
+        terrain_noise_id = load_png_file(iPath + "noise.png")
+        ' Ground from the game's terrain tiles (modGround). The old terrain.te mesh is the fallback.
+        If load_ground() Then Return
+        terrain_modelId = load_binary_model(iPath + "terrain.te")
         terrain_textureId = load_png_file(iPath + "surface.png")
         terrain_textureNormalId = load_png_file(iPath + "surface_NORM.png")
-        terrain_noise_id = load_png_file(iPath + "noise.png")
     End Sub
     Private Sub load_cube_and_cube_map()
         Dim iPath As String = Application.StartupPath + "\resources\cube\cubemap_m00_c0"
@@ -2512,6 +2518,11 @@ loaded_jump:
         '############################################
         'Terrain
         G_Buffer.attach_CNFN()
+        If GROUND_LOADED Then
+            draw_ground()
+            G_Buffer.attachColorTexture()
+            Return
+        End If
         Gl.glPushMatrix()
         'Gl.glTranslatef(0.0, -0.06, 0.0)
         'Gl.glRotatef(0.25, -1.0, 0.0, 1.0)
@@ -2567,6 +2578,46 @@ loaded_jump:
         Gl.glDisable(Gl.GL_BLEND)
         G_Buffer.attachColorTexture()
 
+    End Sub
+    ' Ground from the game's terrain tiles (see modGround.vb and groundShader_*.glsl).
+    ' Same texture units 1, 3, 4 and G-buffer outputs as the old terrain, so shadows, fog and decals are unchanged.
+    Private Sub draw_ground()
+        If PRIMITIVES_MODE Then Return
+        Gl.glPushMatrix()
+        Gl.glEnable(Gl.GL_CULL_FACE)
+        Gl.glFrontFace(Gl.GL_CCW)
+        Gl.glEnable(Gl.GL_BLEND)
+        Dim prog = shader_list.groundShader_shader
+        Gl.glUseProgram(prog)
+
+        Gl.glUniform1i(Gl.glGetUniformLocation(prog, "shadowMap"), 1)
+        Gl.glUniform1i(Gl.glGetUniformLocation(prog, "gradientLU"), 3)
+        Gl.glUniform1i(Gl.glGetUniformLocation(prog, "noise"), 4)
+        ground_renderer.SetLayerUniforms(prog, GROUND_FIRST_UNIT)
+        Gl.glUniform1f(Gl.glGetUniformLocation(prog, "shift"), tv)
+        Gl.glUniform1i(Gl.glGetUniformLocation(prog, "use_shadow"), If(m_shadows.Checked, 1, 0))
+
+        Gl.glActiveTexture(Gl.GL_TEXTURE0 + 1)
+        Gl.glBindTexture(Gl.GL_TEXTURE_2D, rendered_shadow_texture)
+        Gl.glActiveTexture(Gl.GL_TEXTURE0 + 3)
+        Gl.glBindTexture(Gl.GL_TEXTURE_2D, gradient_lookup_id)
+        Gl.glActiveTexture(Gl.GL_TEXTURE0 + 4)
+        Gl.glBindTexture(Gl.GL_TEXTURE_2D, terrain_noise_id)
+        ground_renderer.BindTextures(GROUND_FIRST_UNIT)
+
+        Gl.glCallList(ground_renderer.DrawList)
+        Gl.glColor4f(1.0, 1.0, 1.0, 1.0)
+
+        ground_renderer.UnbindTextures(GROUND_FIRST_UNIT)
+        For u = 4 To 1 Step -1
+            Gl.glActiveTexture(Gl.GL_TEXTURE0 + u)
+            Gl.glBindTexture(Gl.GL_TEXTURE_2D, 0)
+        Next
+        Gl.glActiveTexture(Gl.GL_TEXTURE0)
+        Gl.glBindTexture(Gl.GL_TEXTURE_2D, 0)
+        Gl.glUseProgram(0)
+        Gl.glPopMatrix()
+        Gl.glDisable(Gl.GL_BLEND)
     End Sub
     '###########################################################################################################################################
     'decals
