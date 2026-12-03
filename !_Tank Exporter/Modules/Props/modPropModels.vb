@@ -40,6 +40,7 @@ Module modPropModels
 
     ' Small ones only: cupolas and pillboxes that sit into a hillside, plus the field guns.
     ' The game has no towed howitzer as scenery; BigGun is only a collision mesh.
+    ' No crushed / destroyed variants (EightyEight_05 is the wrecked 88; 45mm_02/_04 are debris).
     Private ReadOnly prop_names() As String = {
         "hd_mle_UNI_001_Pillbox_ArmoredTurret",      ' steel cupola, 3.4 m
         "hd_mle_UNI_001_Pillbox_TobrukPillbox",      ' Tobruk pit, 3.4 x 4.9 m
@@ -48,8 +49,7 @@ Module modPropModels
         "hd_mle_UNI_001_Pillbox_02",                 ' 10.6 m
         "hd_mle_SU_001_45mm/hd_mle_SU_001_45mm",
         "hd_mle_UNI_812_PAK1940/hd_mle_UNI_812_PAK1940_01",
-        "hd_mle_UNI_820_EightyEight/hd_mle_UNI_820_EightyEight_01",
-        "hd_mle_UNI_820_EightyEight/hd_mle_UNI_820_EightyEight_05"}
+        "hd_mle_UNI_820_EightyEight/hd_mle_UNI_820_EightyEight_01"}
 
     Private ReadOnly prop_cache As New Dictionary(Of String, PropModel)(StringComparer.OrdinalIgnoreCase)
     Private ReadOnly prop_textures As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
