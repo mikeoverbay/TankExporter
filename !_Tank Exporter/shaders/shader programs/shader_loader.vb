@@ -4,6 +4,7 @@ Module shader_loader
     Public shader_list As New shader_list_
     Public Class shader_list_
         Public AtlasPBR_shader As Integer
+        Public bakedPass_shader As Integer
         Public basic_shader As Integer
         Public backDepth_shader As Integer
         Public bloom_shader As Integer
@@ -25,11 +26,13 @@ Module shader_loader
         Public normal_shader As Integer
         Public r2mono_shader As Integer
         Public shadowTest_shader As Integer
+        Public srtPreview_shader As Integer
         Public tank_shader As Integer
         Public terrainShader_shader As Integer
         Public textureBuilder_shader As Integer
         Public textureNormalBuilder_shader As Integer
         Public toLinear_shader As Integer
+        Public tree_shader As Integer
     End Class
 
 #Region "variables"
@@ -465,6 +468,53 @@ Module shader_loader
         shadowTest_alphaTest = Gl.glGetUniformLocation(shader_list.shadowTest_shader, "alphaTest")
     End Sub
 
+    ' Baked environment shadows, screen pass (modBakedShadow.vb)
+    Public bakedPass_depthMap, bakedPass_normalMap, bakedPass_bakedShadow, bakedPass_bakedMatrix,
+        bakedPass_useBaked, bakedPass_bakedTexel, bakedPass_darkness As Integer
+    Public Sub set_bakedPass_variables()
+        Dim id = shader_list.bakedPass_shader
+        bakedPass_depthMap = Gl.glGetUniformLocation(id, "depthMap")
+        bakedPass_normalMap = Gl.glGetUniformLocation(id, "normalMap")
+        bakedPass_bakedShadow = Gl.glGetUniformLocation(id, "bakedShadow")
+        bakedPass_bakedMatrix = Gl.glGetUniformLocation(id, "bakedMatrix")
+        bakedPass_useBaked = Gl.glGetUniformLocation(id, "use_baked")
+        bakedPass_bakedTexel = Gl.glGetUniformLocation(id, "bakedTexel")
+        bakedPass_darkness = Gl.glGetUniformLocation(id, "darkness")
+    End Sub
+
+    ' Tree browser preview (modSrtTrees.vb)
+    Public srtPreview_colorMap, srtPreview_foliage, srtPreview_hasTexture, srtPreview_lightDir As Integer
+    Public Sub set_srtPreview_variables()
+        Dim id = shader_list.srtPreview_shader
+        srtPreview_colorMap = Gl.glGetUniformLocation(id, "colorMap")
+        srtPreview_foliage = Gl.glGetUniformLocation(id, "foliage")
+        srtPreview_hasTexture = Gl.glGetUniformLocation(id, "hasTexture")
+        srtPreview_lightDir = Gl.glGetUniformLocation(id, "lightDir")
+    End Sub
+
+    ' Trees (tree shader; placed Terrain Editor trees will use it)
+    Public tree_barkDryAM, tree_barkDryNM, tree_barkBurntAM, tree_barkBurntNM, tree_atlasAM,
+        tree_gradient, tree_noise, tree_shift, tree_camPosition, tree_mode, tree_world,
+        tree_bakedShadow, tree_bakedMatrix, tree_useBaked, tree_bakedTexel As Integer
+    Public Sub set_tree_variables()
+        Dim id = shader_list.tree_shader
+        tree_barkDryAM = Gl.glGetUniformLocation(id, "barkDryAM")
+        tree_barkDryNM = Gl.glGetUniformLocation(id, "barkDryNM")
+        tree_barkBurntAM = Gl.glGetUniformLocation(id, "barkBurntAM")
+        tree_barkBurntNM = Gl.glGetUniformLocation(id, "barkBurntNM")
+        tree_atlasAM = Gl.glGetUniformLocation(id, "atlasAM")
+        tree_gradient = Gl.glGetUniformLocation(id, "gradientLU")
+        tree_noise = Gl.glGetUniformLocation(id, "noise")
+        tree_shift = Gl.glGetUniformLocation(id, "shift")
+        tree_camPosition = Gl.glGetUniformLocation(id, "camPosition")
+        tree_mode = Gl.glGetUniformLocation(id, "mode")
+        tree_world = Gl.glGetUniformLocation(id, "world")
+        tree_bakedShadow = Gl.glGetUniformLocation(id, "bakedShadow")
+        tree_bakedMatrix = Gl.glGetUniformLocation(id, "bakedMatrix")
+        tree_useBaked = Gl.glGetUniformLocation(id, "use_baked")
+        tree_bakedTexel = Gl.glGetUniformLocation(id, "bakedTexel")
+    End Sub
+
     Public terrain_depthMap, terrain_shadowProjection, terrain_textureMap,
         terrain_normalMap, terrain_use_shadow, terrain_gradient, terrain_noise, terain_animation, terrain_camPosition As Integer
     '==============================================================================================================
@@ -734,6 +784,9 @@ Module shader_loader
         set_toLinear_variables()
         set_shadowTest_variables()
         set_terrain_variables()
+        set_tree_variables()
+        set_srtPreview_variables()
+        set_bakedPass_variables()
         set_depth_variables()
         set_basic_variables()
         set_r2mono_variables()

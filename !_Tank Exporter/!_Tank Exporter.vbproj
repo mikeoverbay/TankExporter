@@ -422,8 +422,17 @@
     <Compile Include="Modules\mod_FindTankParts.vb" />
     <Compile Include="Modules\modDecals.vb" />
     <Compile Include="Modules\modFBX.vb" />
+    <Compile Include="Modules\Props\modPropModels.vb" />
+    <Compile Include="Modules\Props\PropMesh.vb" />
     <Compile Include="Modules\modShadow.vb" />
     <Compile Include="Modules\modToLists.vb" />
+    <Compile Include="Modules\modBakedShadow.vb" />
+    <Compile Include="Modules\SpeedTree\SrtFile.vb" />
+    <Compile Include="Modules\SpeedTree\modSrtTrees.vb" />
+    <Compile Include="Modules\SpeedTree\modPlacedTrees.vb" />
+    <Compile Include="Forms\frmTreeBrowser.vb">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Modules\modTrackUtilites.vb" />
     <Compile Include="Modules\modUpton.vb" />
     <Compile Include="Modules\modVisualParser.vb" />
@@ -766,6 +775,24 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Include="shaders\tank_vertex.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\bakedPass_fragment.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\bakedPass_vertex.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\srtPreview_fragment.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\srtPreview_vertex.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\tree_fragment.glsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="shaders\tree_vertex.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Include="shaders\terrainShader_fragment.glsl">

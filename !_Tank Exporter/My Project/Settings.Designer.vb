@@ -176,6 +176,18 @@ Namespace My
         
         <Global.System.Configuration.UserScopedSettingAttribute(),  _
          Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
+         Global.System.Configuration.DefaultSettingValueAttribute("4096")>  _
+        Public Property baked_shadow_size() As Integer
+            Get
+                Return CType(Me("baked_shadow_size"),Integer)
+            End Get
+            Set
+                Me("baked_shadow_size") = value
+            End Set
+        End Property
+        
+        <Global.System.Configuration.UserScopedSettingAttribute(),  _
+         Global.System.Diagnostics.DebuggerNonUserCodeAttribute(),  _
          Global.System.Configuration.DefaultSettingValueAttribute("Unchecked")>  _
         Public Property bloom_off_checkedState() As Global.System.Windows.Forms.CheckState
             Get

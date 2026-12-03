@@ -422,6 +422,8 @@ Module modDecals
         End If
         ' Determine the index where the new row should be inserted (after the current selection)
         Dim selectedIndex As Integer = If(frmMain.dgv.SelectedRows.Count > 0, frmMain.dgv.SelectedRows(0).Index + 1, frmMain.dgv.Rows.Count)
+        ' tree rows always come after the decal rows
+        selectedIndex = Math.Min(selectedIndex, If(decal_matrix_list Is Nothing, 0, decal_matrix_list.Count))
 
         ' Insert a new row at the next index in the DataGridView
         frmMain.dgv.Rows.Insert(selectedIndex)
@@ -683,10 +685,16 @@ Module modDecals
         End If
 
 
+        Try
+            draw_tree_pick_boxes()  ' Terrain Editor trees, in the green channel
+        Catch ex As Exception
+        End Try
+
         'pick function
         Gl.glGetIntegerv(Gl.GL_VIEWPORT, viewport)
         Gl.glReadPixels(x, viewport(3) - y, 1, 1, Gl.GL_RGBA, Gl.GL_UNSIGNED_BYTE, pixel)
         er = Gl.glGetError
+        picked_tree = If(pixel(0) = 0 AndAlso pixel(1) > 0 AndAlso pixel(2) = 0, pixel(1) - 1, -1)
         If pixel(0) > 0 Then 'mouse is on upton window
             picked_decal = pixel(0) - 1
             If frmPickDecal.Visible Then
@@ -705,7 +713,7 @@ Module modDecals
         Try
             Using writer As New System.IO.StreamWriter(filePath)
                 ' Write the header row
-                Dim headers = dgv.Columns.Cast(Of DataGridViewColumn)().[Select](Function(column) column.HeaderText).ToArray()
+                Dim headers = dgv.Columns.Cast(Of DataGridViewColumn)().[Select](Function(column) column.Name).ToArray()
                 writer.WriteLine(String.Join(",", headers))
 
                 ' Write the data rows
@@ -782,6 +790,7 @@ Module modDecals
                     ' Optional: Disable user resizing of the entire DataGridView columns
                     .AllowUserToResizeColumns = False
                 End With
+                frmMain.tidy_decal_grid()
                 current_decal_data_pnt = 0
                 frmMain.set_g_decal_current()
                 'Dim dgv2 = frmMain.dgv
@@ -797,6 +806,17 @@ Module modDecals
     Private Sub PopulateDecalMatrixListFromDataGridView()
         ' Clear the existing decal_matrix_list to ensure it's empty before populating
         decal_matrix_list.Clear()
+
+        ' Tree rows (DecalID -1, Terrain Editor trees) come out of the list here and are added back after
+        ' the decals by sync_tree_rows, so a decal's row number stays its decal_matrix_list index.
+        placed_trees.Clear()
+        selected_tree = -1
+        For r = frmMain.dgv.Rows.Count - 1 To 0 Step -1
+            If is_tree_row(frmMain.dgv.Rows(r)) Then
+                placed_trees.Insert(0, tree_from_row(frmMain.dgv.Rows(r)))
+                frmMain.dgv.Rows.RemoveAt(r)
+            End If
+        Next
 
         ' Loop through each row in the DataGridView
         Dim idx As Integer = 0
@@ -865,6 +885,8 @@ Module modDecals
             updateGUI()
             idx += 1
         Next
+        frmMain.sync_tree_rows()
+        baked_mark_dirty()
     End Sub
 
 End Module
