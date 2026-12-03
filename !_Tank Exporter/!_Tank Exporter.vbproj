@@ -418,6 +418,8 @@
     <Compile Include="Modules\mod_FindTankParts.vb" />
     <Compile Include="Modules\modDecals.vb" />
     <Compile Include="Modules\modFBX.vb" />
+    <Compile Include="Modules\Props\modPropModels.vb" />
+    <Compile Include="Modules\Props\PropMesh.vb" />
     <Compile Include="Modules\modShadow.vb" />
     <Compile Include="Modules\modToLists.vb" />
     <Compile Include="Modules\modTrackUtilites.vb" />
