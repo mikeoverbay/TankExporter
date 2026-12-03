@@ -2,7 +2,7 @@
 
 ## A tool to export Tanks from World of Tanks.
 ## You will need to[Join The Forums](https://tnmshouse.com) to get the app! 
-<a><img src="https://i.imgur.com/OZTVPZr.png" title="source: imgur.com" /></a>
+<a><img src="https://imgur.com/a/JR3zsYK" title="source: imgur.com" /></a>
 
 ## This is an ongoing project by me.. Coffee_
 
