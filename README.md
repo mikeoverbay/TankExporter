@@ -41,12 +41,36 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 - No more WoT API calls, so the region picker and the API reload button are gone.
 - Pillboxes, spawned units, observers, dummies and tanks without models are left out of the list.
 
+**Editing a tank in Blender and writing it back works again.**
+- Export the tank, edit it in Blender, import the FBX and write the primitives. The game loads the result.
+- Each part keeps its slot from the end of its name (for example `Hull.pri~11~5`), so Blender changing the part order no longer writes the gun into the hull's visual. That was crashing the game with no message.
+- Written models have proper tangents again (they were all zero, which broke the normal mapping in game).
+- FBX files saved with Blender's default export settings come in at the right size (they used to be 100 times too big).
+- Adding a new part: put chassis, hull, turret or gun in its name so Tank Exporter knows where it goes ("gunner" counts as gun). Give it a color and a normal texture.
+- Blender export settings that work best: Object Types Mesh only, Custom Properties ON, Scale 1.00, Apply Scalings "FBX Units Scale", Forward -Z, Up Y, Apply Unit off, Use Space Transform on, Apply Transform off, Path Mode Auto, Bake Animation off. Save them as an operator preset. Custom Properties ON keeps the part tags in the file.
+- cttools.dll is gone. Its normal packing is now done inside Tank Exporter, with exactly the same results.
+
+**Terrain Editor (was the Decal Tool).**
+- Trees: every tree in the game, with search and a 3D preview. Click Place, then click the ground.
+- Models: small pillboxes, the steel cupola, the Tobruk pit and field guns (PaK 40, Soviet 45 mm, the 88), loaded straight from the game files with their textures. No big bunkers and no wrecked versions.
+- Placed trees and models get a box and can be picked with the mouse and moved, rotated and scaled with the handles. Trees scale width and height separately. Models can also be tilted, so a pillbox can sit into a hillside.
+- Trees and models are saved with the decal layout.
+- Baked shadows: the terrain, trees and models cast shadows from the tank's shadow light. The shadow map size is in the Graphics settings (2048 to 16384, default 4096).
+
+**New installer.**
+- Installs to Program Files\Coffee_\Tank Exporter, with a Coffee_ folder in the Start menu and a desktop shortcut, like the old setup.
+- The welcome and license pages say Blender 4.2 or newer is required.
+- 7-Zip (7za.exe) is included, so Build .wotmod works without installing anything else.
+- Installing over an older version, or over another build of the same version, replaces it cleanly.
+- Moving from the old Program Files (x86) install means one fresh first run: set the game path again and let it build the item list once.
+
 **Fixes**
 - Loading .primitives_processed files directly works again, with textures (buildings too). Opening one from Explorer with Tank Exporter ("Open with") loads it too.
 - Tanks whose files a game patch moved to another package part load again (for example A14_T30, and the tier 8 tanks now in vehicles_level_08-part4).
 - The item list is no longer rebuilt at every start, only on a fresh install or when the game folder changes.
 - Fixed face winding and normal flips on FBX round trips.
 - Fixed the black view after Hide Right Plane.
+- FBX and OBJ texture export always replaces old textures. A cut-off texture from an earlier export used to stay, so parts like the T92 tracks had no color in Blender.
 
 ## version 145
 Fixed loading primtives directly. Shaders are broken for atlas textureing. Thanks WG for changing everything again.
