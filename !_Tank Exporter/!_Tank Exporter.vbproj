@@ -681,9 +681,6 @@
     <None Include="resources\primitive\segment.blank">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Include="resources\wont_compile.webp">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
     <None Include="shaders\AtlasPBR_fragment.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
@@ -1144,15 +1141,12 @@
     <None Include="resources\bone_off.png" />
     <None Include="resources\MDL_bg.png" />
     <None Include="resources\FBX_bg.png" />
-    <None Include="resources\uptonMask.jpg" />
-    <None Include="resources\Katie_upton.jpg" />
     <None Include="shaders\blurBchannel_fragment.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Include="shaders\blurBchannel_vertex.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Include="resources\upton_BnW.jpg" />
     <Content Include="resources\decals\00067_forest_soil_02_AM.dds">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -4602,7 +4596,6 @@
     <Content Include="resources\desert.png">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <None Include="resources\game_of_war.jpg" />
     <Content Include="resources\frame_template.png">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
@@ -4643,7 +4636,6 @@
     </Content>
     <Content Include="resources\t_footer.txt" />
     <Content Include="resources\t_header.txt" />
-    <None Include="resources\upton.jpg" />
     <None Include="shaders\basic_fragment.glsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

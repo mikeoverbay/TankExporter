@@ -1203,7 +1203,7 @@ done:
         Dim iPath As String = Application.StartupPath + "\resources\models\"
         terrain_noise_id = load_png_file(iPath + "noise.png")
         ' Ground from the game's terrain tiles (modGround). The old terrain.te mesh is the fallback.
-        If load_ground() Then Return
+        'If load_ground() Then Return
         terrain_modelId = load_binary_model(iPath + "terrain.te")
         terrain_textureId = load_png_file(iPath + "surface.png")
         terrain_textureNormalId = load_png_file(iPath + "surface_NORM.png")
