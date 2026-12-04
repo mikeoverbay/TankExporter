@@ -14,6 +14,12 @@ Module modBlenderBridge
     ' Keeps the window responsive while Blender works.
     Private Function run_blender(script As String, script_args As String, log_path As String) As Boolean
         Dim exe As String = FindBlender()
+        If exe Is Nothing AndAlso MessageBox.Show(frmMain,
+                "Blender was not found in Program Files\Blender Foundation." & vbCrLf & vbCrLf &
+                "If Blender is installed somewhere else (Steam, a portable folder, another drive), click Yes and pick blender.exe.",
+                "Blender not found", MessageBoxButtons.YesNo, MessageBoxIcon.Question) = DialogResult.Yes Then
+            exe = BrowseForBlender(frmMain)
+        End If
         If exe Is Nothing Then
             Throw New Exception("Blender was not found. Install Blender 4.2 from blender.org, then try again.")
         End If

@@ -27,6 +27,7 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 
 **FBX import and export go through Blender.**
 - Install Blender 4.2. Tank Exporter checks for it on first run.
+- Blender installed somewhere else (Steam, a portable folder, another drive)? Click Browse and pick blender.exe. Tank Exporter remembers it.
 - Export 2014 FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
 - Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first (link above).
 
