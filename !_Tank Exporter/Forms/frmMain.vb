@@ -931,6 +931,12 @@ done:
         Dim m_ground_editor As New ToolStripMenuItem("Ground Editor...")
         AddHandler m_ground_editor.Click, Sub() open_ground_editor()
         m_file.DropDownItems.Insert(m_file.DropDownItems.IndexOf(m_enable_tarrain_decals) + 1, m_ground_editor)
+        ' File > Path to Blender... (under Path to res_mods): pick blender.exe; remembered in the registry.
+        Dim m_blender_path As New ToolStripMenuItem("Path to Blender...")
+        AddHandler m_blender_path.Click, Sub() set_blender_path()
+        AddHandler m_blender_path.MouseEnter, Sub() m_blender_path.ToolTipText = If(FindBlender(), "Blender not found")
+        Dim res_owner = m_res_mods_path.Owner
+        res_owner.Items.Insert(res_owner.Items.IndexOf(m_res_mods_path) + 1, m_blender_path)
         '===================================================================================
         info_Label.Text = "loading terrain, textures, creating shadow texture, ect..."
         SetupDataGridView()
@@ -10256,6 +10262,18 @@ outta_here:
         Next
     End Sub
 #End If
+
+    ' File > Path to Blender...: pick blender.exe. It is saved, so nothing asks again at start or export.
+    Private Sub set_blender_path()
+        Dim exe = BrowseForBlender(Me)
+        If exe Is Nothing Then Return
+        If My.Settings.blender_opt_out Then
+            My.Settings.blender_opt_out = False
+            My.Settings.Save()
+        End If
+        MessageBox.Show(Me, "Tank Exporter will use:" & vbCrLf & exe, "Path to Blender",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information)
+    End Sub
 
     Private Sub check_blender_install()
         If FindBlender() IsNot Nothing OrElse My.Settings.blender_opt_out Then Return

@@ -1,0 +1,57 @@
+Tank Exporter 1.0.171 is out
+
+This is the biggest update in a long time. Here is what changed.
+
+TANK EXPORTER IS NOW 64-BIT
+- No more 32-bit memory limit. Same OpenGL renderer as before.
+- The old 32-bit libraries were replaced with 64-bit ones, and the old Autodesk FBX SDK is no longer used.
+- You need 64-bit Windows and the Microsoft Visual C++ 2015-2022 Redistributable (x64).
+
+FBX GOES THROUGH BLENDER NOW
+- Install Blender 4.2 or newer. Tank Exporter checks for it on first run.
+- If Blender is installed somewhere else (Steam, a portable folder, another drive), click Browse and pick blender.exe. Tank Exporter remembers it.
+- Export FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
+- Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first.
+
+EDITING A TANK IN BLENDER AND WRITING IT BACK WORKS AGAIN
+- Export the tank, edit it in Blender, import the FBX and write the primitives. The game loads the result.
+- Parts keep their slot even when Blender reorders them. Before, the gun could end up in the hull's visual, and the game crashed with no message.
+- Written models have proper tangents again, so normal maps look right in game.
+- FBX files saved with Blender's default settings come in at the right size (they used to be 100 times too big).
+- Adding a new part: put chassis, hull, turret or gun in its name so Tank Exporter knows where it goes, and give it a color and a normal texture.
+- Blender export settings that work best: Object Types Mesh only, Custom Properties ON, Scale 1.00, Apply Scalings "FBX Units Scale", Forward -Z, Up Y, Apply Unit off, Use Space Transform on, Apply Transform off, Path Mode Auto, Bake Animation off. Save them as an operator preset.
+- cttools.dll is gone. Its work is now done inside Tank Exporter, with the same results.
+
+NEW EXPORTS FOR 3D PRINTING (Export/Extract menu)
+- OBJ: the whole tank with materials and textures.
+- STL: the whole tank, assembled, in millimetres at the scale you pick (for example 1:35).
+- 3MF: every part as its own object, laid out on the print bed, at the scale you pick.
+- FBX, OBJ, STL and 3MF also work for a loaded .primitives_processed file, such as a building.
+- Game models aren't made for printing (open edges, thin track links), so let your slicer repair them.
+
+TERRAIN EDITOR (WAS THE DECAL TOOL)
+- Trees: every tree in the game, with search and a 3D preview. Click Place, then click the ground.
+- Military models: small pillboxes, a steel cupola, a Tobruk pit and field guns (PaK 40, Soviet 45 mm, the 88), loaded straight from the game files with their textures.
+- Pick anything you placed with the mouse and move, rotate or scale it with the handles. Models can also be tilted, so a pillbox can sit into a hillside.
+- Trees and models are saved with your decal layout.
+- Baked shadows: the terrain, trees and models cast shadows. The shadow map size is in the Graphics settings (2048 to 16384, default 4096).
+
+TANK LIST COMES FROM THE GAME FILES
+- No more WoT API calls, so the region picker and the API reload button are gone.
+- Pillboxes, observers, dummies and tanks without models are left out of the list.
+- The item list is only built on a fresh install or when the game folder changes, not at every start.
+
+NEW INSTALLER
+- Installs to Program Files\Coffee_\Tank Exporter, with a Coffee_ folder in the Start menu and a desktop shortcut.
+- 7-Zip is included, so Build .wotmod works without installing anything else.
+- Installing over an older version replaces it cleanly.
+- If you're coming from the old 32-bit install, the first run is a fresh start: set your game path again and let it build the item list once.
+
+FIXES
+- Loading .primitives_processed files directly works again, with textures (buildings too). You can also open one from Explorer with "Open with" Tank Exporter.
+- Tanks whose files a game patch moved to another package load again (for example A14_T30 and the tier 8 tanks in vehicles_level_08-part4).
+- Fixed face winding and flipped normals on FBX round trips.
+- Fixed the black view after Hide Right Plane.
+- Texture export always replaces old textures. A cut-off texture from an earlier export used to stay behind, so parts like the T92 tracks had no color in Blender.
+
+Please report any bugs or tanks that won't load.
