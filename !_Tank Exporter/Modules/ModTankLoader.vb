@@ -485,21 +485,24 @@ Module ModTankLoader
         Next
         ss = ss.Replace("\", "/")
         Debug.WriteLine(ss)
-        Using zipf As New ZipFile(Path.GetDirectoryName(shared_pkg_search_list(0)) + "\particles.pkg")
-            For Each entry In zipf
-                If Not entry.IsDirectory Then
-                    If entry.FileName.Contains("vehicles") Then
-
-                        'Debug.WriteLine(entry.FileName)
-                        If entry.FileName.ToLower = ss.ToLower Then
-                            zipf.Dispose()
-                            GC.Collect()
-                            Return entry
+        ' Some tanks' files live in the particles packages (the plain G42_Maus hull, game 2.4.2). That used to
+        ' be one particles.pkg; the game now splits it into particles-part1.pkg, -part2.pkg, ... so search them all.
+        Dim pkg_dir = Path.GetDirectoryName(shared_pkg_search_list(0))
+        For Each pkg_file In Directory.GetFiles(pkg_dir, "particles*.pkg").OrderBy(Function(x) x, StringComparer.OrdinalIgnoreCase)
+            Using zipf As New ZipFile(pkg_file)
+                For Each entry In zipf
+                    If Not entry.IsDirectory Then
+                        If entry.FileName.Contains("vehicles") Then
+                            If entry.FileName.ToLower = ss.ToLower Then
+                                zipf.Dispose()
+                                GC.Collect()
+                                Return entry
+                            End If
                         End If
                     End If
-                End If
-            Next
-        End Using
+                Next
+            End Using
+        Next
         Return Nothing
 
     End Function
@@ -704,7 +707,9 @@ Module ModTankLoader
                     na = na & b_reader.ReadChar
                 Next
                 section_names(xmlget_mode).names(i) = na.Trim
+#If DEBUG Then
                 File.AppendAllText(Path.Combine(Path.GetTempPath(), "section_debug.txt"), i.ToString & " " & na.Trim & " size=" & section_sizes(i).ToString & " loc=" & section_locations(i).ToString & vbCrLf)
+#End If
 
                 Dim l = na.Length Mod 4 'read off pad characters
                 If l > 0 Then
@@ -991,7 +996,9 @@ next_m:
             frmMain.update_log("vh_header " + vh.header_text)
 
             vh.nVertice_count = vb_reader.ReadUInt32
+#If DEBUG Then
             File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  vhdr sec=" & section_count.ToString & " header=[" & vh.header_text & "] stride=" & stride.ToString & " bpvt=" & BPVT_mode.ToString & " count=" & vh.nVertice_count.ToString & " vertbytes=" & ordered_names(section_count).vert_data.Length.ToString & vbCrLf)
+#End If
             'now that we have a count.. lets see if we need to get the uv2 coords
             If ordered_names(sg - sub_groups).has_uv2 Then
                 If ordered_names(sg - sub_groups).uv2_name.Length > 2 Then
@@ -1255,7 +1262,7 @@ next_m:
                             Else
                                 is_wheeled_vehicle = False
                             End If
-                            If _group(jj).color_name.ToLower.Contains("chass") Then
+                            If _group(jj).color_name IsNot Nothing AndAlso _group(jj).color_name.ToLower.Contains("chass") Then
                                 _group(jj).tank_part = "chassis"
                                 _object(jj).is_track = 0
                                 _group(jj).is_carraige = True
@@ -1336,12 +1343,16 @@ next_m:
                 If PRIMITIVES_MODE Then
                     _group(jj).identifier = Path.GetFileNameWithoutExtension(ordered_names(sg - sub_groups).vert_name)
                 End If
+#If DEBUG Then
                 File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  label jj=" & jj.ToString & " primmode=" & PRIMITIVES_MODE.ToString & " vert=[" & ordered_names(sg - sub_groups).vert_name & "] identifier=[" & _group(jj).identifier & "]" & vbCrLf)
+#End If
                 frmComponentView.add_to_group_list(jj, _group(jj).identifier)
 
                 _object(jj).ID = jj
                 cnt = pGroups(jj - object_start).nPrimitives_
+#If DEBUG Then
                 File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "jj=" & jj.ToString & " object_start=" & object_start.ToString & " groups=" & pGroups.Length.ToString & " cnt=" & cnt.ToString & " name=" & _group(jj).name & vbCrLf)
+#End If
                 'redim indices size
                 ReDim Preserve _group(jj).indices(cnt)
                 ' get indices offset
@@ -1557,7 +1568,9 @@ next_m:
                 End If
                 Application.DoEvents()
                 make_lists(jj)
+#If DEBUG Then
                 File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  made list jj=" & jj.ToString & " list=" & _object(jj).main_display_list.ToString & " tris=" & _object(jj).count.ToString & " v1=(" & _object(jj).tris(1).v1.x.ToString & "," & _object(jj).tris(1).v1.y.ToString & "," & _object(jj).tris(1).v1.z.ToString & ") visible=" & _object(jj).visible.ToString & " comp=" & _group(jj).component_visible.ToString & vbCrLf)
+#End If
 
                 frmMain.update_log("Display list created " + jj.ToString)
 
@@ -2217,7 +2230,9 @@ jump_over:
         End If
 
         store_matrix(id)
+#If DEBUG Then
         File.AppendAllText(Path.Combine(Path.GetTempPath(), "prim_count_debug.txt"), "  matrix id=" & id.ToString & " tables=" & String.Join(",", (From tb As DataTable In xmldataset.Tables Select tb.TableName).ToArray) & " m0=" & _object(id).matrix(0).ToString & " m12=" & _object(id).matrix(12).ToString & " m15=" & _object(id).matrix(15).ToString & vbCrLf)
+#End If
 
         _group(id).blend_only = False
         _group(id).multi_textured = False
@@ -2287,6 +2302,18 @@ jump_over:
 
 
         If sp2.Length > 1 Then
+            ' A render set can have several primitive groups, each with its own textures (3D style skins add
+            ' tank_equipment and tank_nets_01 groups to the hull and turret). Use the group whose number
+            ' (<PG_ID>N</PG_ID> right after the <primitiveGroup> tag) matches this one's place in its render set;
+            ' the first group if none does.
+            Dim group_number = id - object_start
+            For g = 1 To sp2.Length - 1
+                Dim m = System.Text.RegularExpressions.Regex.Match(sp2(g), "^\s*<PG_ID>\s*(\d+)\s*</PG_ID>")
+                If Not m.Success Then m = System.Text.RegularExpressions.Regex.Match(sp2(g), "^\s*(\d+)")
+                If m.Success AndAlso CInt(m.Groups(1).Value) = group_number Then
+                    Return get_textures_and_names(id, sp2(g))
+                End If
+            Next
             Return get_textures_and_names(id, sp2(1))
         Else
             Return get_textures_and_names(id, sp2(0))

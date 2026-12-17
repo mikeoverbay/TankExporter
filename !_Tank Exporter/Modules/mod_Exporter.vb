@@ -224,7 +224,7 @@ Module mod_Exporter
             ReDim normals(_group(item).nVertices_ - 1)
             'fix_winding_order_group(item)
 
-            Dim isTrack As Boolean = _group(item).color_name.Contains("track")
+            Dim isTrack As Boolean = _group(item).color_name IsNot Nothing AndAlso _group(item).color_name.Contains("track")
 
             For i As UInt32 = 0 To _group(item).nVertices_ - 1
                 normals(i).X = -_group(item).vertices(i).nx

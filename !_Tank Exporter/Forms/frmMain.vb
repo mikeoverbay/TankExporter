@@ -2959,6 +2959,7 @@ loaded_jump:
         End If
 
         Dim has_glass As Boolean = False
+#If DEBUG Then
         Static render_logged As Boolean = False
         If Not render_logged Then
             render_logged = True
@@ -2969,6 +2970,7 @@ loaded_jump:
             Next
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "render_debug.txt"), rlog.ToString())
         End If
+#End If
         For jj = 1 To object_count
             '=====================================
             'affects each model
@@ -6301,6 +6303,11 @@ fuckit:
                 frmComponents.t_idx = pick(turrets)
                 frmComponents.h_idx = pick(hulls)
                 frmComponents.c_idx = pick(chassis)
+                ' Turret and gun are loaded from the trees' selected nodes, so select those too.
+                If frmComponents.tv_guns.Nodes.Count > frmComponents.g_idx Then frmComponents.tv_guns.SelectedNode = frmComponents.tv_guns.Nodes(frmComponents.g_idx)
+                If frmComponents.tv_turrets.Nodes.Count > frmComponents.t_idx Then frmComponents.tv_turrets.SelectedNode = frmComponents.tv_turrets.Nodes(frmComponents.t_idx)
+                If frmComponents.tv_hulls.Nodes.Count > frmComponents.h_idx Then frmComponents.tv_hulls.SelectedNode = frmComponents.tv_hulls.Nodes(frmComponents.h_idx)
+                If frmComponents.tv_chassis.Nodes.Count > frmComponents.c_idx Then frmComponents.tv_chassis.SelectedNode = frmComponents.tv_chassis.Nodes(frmComponents.c_idx)
                 update_log("export test skin parts: " & guns(frmComponents.g_idx) & " | " & turrets(frmComponents.t_idx) &
                            " | " & hulls(frmComponents.h_idx) & " | " & chassis(frmComponents.c_idx))
             End If

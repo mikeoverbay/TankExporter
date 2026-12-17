@@ -19,7 +19,8 @@ public static class W2 {
 }
 "@
 # -Tank is a tank tag (A38_T92) or the path of a .primitives_processed file (building, single part).
-$dir = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Tank) + $(if ($Skin) { "_skin_$Skin" } else { "" }))
+# -Skin may end in \normal to match one skin exactly (R97_Object_140_3Dst\normal, not ..._3Dst_TLXXL).
+$dir = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Tank) + $(if ($Skin) { "_skin_" + (($Skin -replace '\\normal$', '') -replace '[\\/:*?"<>|]', '') } else { "" }))
 New-Item -ItemType Directory -Force $dir | Out-Null
 $done = Join-Path $dir "export_test_done.txt"
 Remove-Item $done -ErrorAction SilentlyContinue
