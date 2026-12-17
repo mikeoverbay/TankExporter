@@ -2,7 +2,8 @@ param(
     [string]$Exe = "C:\!_Tank Exporter\.claude\worktrees\musing-meninsky\!_Tank Exporter\bin\x86\Debug\!_Tank Exporter.exe",
     [string]$Tank = "A38_T92",
     [string]$Out = "C:\Users\theco\AppData\Local\Temp\claude\1701ff81c5bae526\a84b59fb-d5ba-4534-86ca-c255c4808723\scratchpad\export_test",
-    [int]$WaitSeconds = 300
+    [int]$WaitSeconds = 300,
+    [string]$Skin = ''    # take the skin parts whose path contains this (e.g. 3Dst); output goes to <Tank>_skin_<Skin>
 )
 # Loads one tank with --export-test and writes it with both exporters:
 #   <Out>\<Tank>\aspose\<Tank>.fbx   (old Aspose export, reference)
@@ -18,12 +19,12 @@ public static class W2 {
 }
 "@
 # -Tank is a tank tag (A38_T92) or the path of a .primitives_processed file (building, single part).
-$dir = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Tank))
+$dir = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Tank) + $(if ($Skin) { "_skin_$Skin" } else { "" }))
 New-Item -ItemType Directory -Force $dir | Out-Null
 $done = Join-Path $dir "export_test_done.txt"
 Remove-Item $done -ErrorAction SilentlyContinue
 
-$p = Start-Process -FilePath $Exe -ArgumentList "--export-test `"$Tank`" `"$dir`"" -PassThru
+$p = Start-Process -FilePath $Exe -ArgumentList ("--export-test `"$Tank`" `"$dir`"" + $(if ($Skin) { " --skin `"$Skin`"" } else { "" })) -PassThru
 $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($sw.Elapsed.TotalSeconds -lt $WaitSeconds -and -not $p.HasExited -and -not (Test-Path $done)) { Start-Sleep -Seconds 2 }
 "elapsed: $([int]$sw.Elapsed.TotalSeconds)s exited: $($p.HasExited)"

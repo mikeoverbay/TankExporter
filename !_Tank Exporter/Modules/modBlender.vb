@@ -2,7 +2,10 @@ Imports System.IO
 Imports Microsoft.Win32
 
 Module modBlender
-    Public Const BLENDER_DOWNLOAD_URL As String = "https://www.blender.org/download/"
+    ' Blender 4.2 LTS is the tested version. This is Blender's own release folder for 4.2: the user picks the
+    ' newest blender-4.2.x-windows-x64.msi (4.2.23 on 2026-12-17). Not the .msix / Microsoft Store copy:
+    ' Windows won't let another program run its blender.exe.
+    Public Const BLENDER_DOWNLOAD_URL As String = "https://download.blender.org/release/Blender4.2/"
 
     ' A blender.exe the user picked with Browse (Steam, portable zip, another drive ...).
     ' Kept in the registry, next to the installer's key, so it survives a new version.

@@ -10,7 +10,7 @@ Public Class frmBlenderSetup
     Private ReadOnly confirm_opt_out_button As New Button()
     Private ReadOnly back_button As New Button()
 
-    Private Const INSTALL_TEXT As String = "Blender is needed to import and export tank models. Tank Exporter could not find Blender on this computer. Download the latest Windows version from blender.org, install it, then restart Tank Exporter." & vbCrLf & vbCrLf & "Already installed somewhere else (Steam, a portable folder, another drive)? Click Browse and pick blender.exe."
+    Private Const INSTALL_TEXT As String = "Blender is needed to import and export tank models. Tank Exporter could not find Blender on this computer. Click Download Blender and get the newest Blender 4.2 LTS Windows installer (blender-4.2.xx-windows-x64.msi, not the .msix or Microsoft Store version), install it in its default folder, then restart Tank Exporter." & vbCrLf & vbCrLf & "Already installed somewhere else (Steam, a portable folder, another drive)? Click Browse and pick blender.exe."
     Private Const OPT_OUT_TEXT As String = "If you opt out, you will lose the ability to import and export any files. Tank Exporter cannot import or export tanks until Blender is installed."
 
     Public Sub New()
@@ -20,30 +20,30 @@ Public Class frmBlenderSetup
         MaximizeBox = False
         MinimizeBox = False
         ShowInTaskbar = False
-        ClientSize = New Size(460, 200)
+        ClientSize = New Size(460, 230)
         Font = New Font("Segoe UI", 9.0!)
 
-        message_label.SetBounds(16, 16, 428, 120)
+        message_label.SetBounds(16, 16, 428, 150)
         message_label.Text = INSTALL_TEXT
 
-        download_button.SetBounds(16, 150, 132, 32)
+        download_button.SetBounds(16, 180, 132, 32)
         download_button.Text = "Download Blender"
         AddHandler download_button.Click, AddressOf download_click
 
-        browse_button.SetBounds(164, 150, 132, 32)
+        browse_button.SetBounds(164, 180, 132, 32)
         browse_button.Text = "Browse..."
         AddHandler browse_button.Click, AddressOf browse_click
 
-        opt_out_button.SetBounds(312, 150, 132, 32)
+        opt_out_button.SetBounds(312, 180, 132, 32)
         opt_out_button.Text = "Opt out"
         AddHandler opt_out_button.Click, AddressOf opt_out_click
 
-        confirm_opt_out_button.SetBounds(16, 150, 180, 32)
+        confirm_opt_out_button.SetBounds(16, 180, 180, 32)
         confirm_opt_out_button.Text = "Confirm opt-out"
         confirm_opt_out_button.Visible = False
         AddHandler confirm_opt_out_button.Click, AddressOf confirm_opt_out_click
 
-        back_button.SetBounds(264, 150, 180, 32)
+        back_button.SetBounds(264, 180, 180, 32)
         back_button.Text = "Back"
         back_button.Visible = False
         AddHandler back_button.Click, AddressOf back_click

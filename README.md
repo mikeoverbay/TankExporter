@@ -26,7 +26,8 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 - Needs 64-bit Windows and the Microsoft Visual C++ 2015-2022 Redistributable (x64).
 
 **FBX import and export go through Blender.**
-- Install Blender 4.2. Tank Exporter checks for it on first run.
+- Install Blender 4.2 LTS, the tested version. Get the newest `blender-4.2.xx-windows-x64.msi` (4.2.23 right now) from https://download.blender.org/release/Blender4.2/ and install it in its default folder. Tank Exporter checks for it on first run.
+- Don't use the Microsoft Store version of Blender. Windows won't let other programs run it, so Tank Exporter can't use it.
 - Blender installed somewhere else (Steam, a portable folder, another drive)? Click Browse and pick blender.exe. Tank Exporter remembers it.
 - Export 2014 FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
 - Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first (link above).
@@ -60,7 +61,7 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 
 **New installer.**
 - Installs to Program Files\Coffee_\Tank Exporter, with a Coffee_ folder in the Start menu and a desktop shortcut, like the old setup.
-- The welcome and license pages say Blender 4.2 or newer is required.
+- The welcome and license pages say Blender is required, and recommend Blender 4.2 LTS from blender.org.
 - 7-Zip (7za.exe) is included, so Build .wotmod works without installing anything else.
 - Installing over an older version, or over another build of the same version, replaces it cleanly.
 - Moving from the old Program Files (x86) install means one fresh first run: set the game path again and let it build the item list once.

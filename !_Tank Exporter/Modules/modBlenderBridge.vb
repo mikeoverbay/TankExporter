@@ -21,7 +21,7 @@ Module modBlenderBridge
             exe = BrowseForBlender(frmMain)
         End If
         If exe Is Nothing Then
-            Throw New Exception("Blender was not found. Install Blender 4.2 from blender.org, then try again.")
+            Throw New Exception("Blender was not found. Install Blender 4.2 LTS (blender-4.2.xx-windows-x64.msi from https://download.blender.org/release/Blender4.2/, not the Microsoft Store version), then try again.")
         End If
         Dim psi As New ProcessStartInfo(exe, "--background --factory-startup --python """ & script & """ -- " & script_args)
         psi.UseShellExecute = False

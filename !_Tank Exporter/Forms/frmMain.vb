@@ -6287,6 +6287,24 @@ fuckit:
             '-------------------------------------------------------
             ' SHOW FORM (the --export-test hook takes the default selection without asking)
             If Not export_test_running Then frmComponents.ShowDialog(Me)
+#If DEBUG Then
+            ' --export-test ... --skin <text>: take the skin parts whose path contains <text> (e.g. 3Dst).
+            If export_test_running AndAlso export_test_skin <> "" Then
+                Dim pick = Function(names() As String) As Integer
+                               For k = 0 To names.Length - 2
+                                   If names(k) IsNot Nothing AndAlso names(k).Contains("_skin") AndAlso
+                                      names(k).IndexOf(export_test_skin, StringComparison.OrdinalIgnoreCase) >= 0 Then Return k
+                               Next
+                               Return 0
+                           End Function
+                frmComponents.g_idx = pick(guns)
+                frmComponents.t_idx = pick(turrets)
+                frmComponents.h_idx = pick(hulls)
+                frmComponents.c_idx = pick(chassis)
+                update_log("export test skin parts: " & guns(frmComponents.g_idx) & " | " & turrets(frmComponents.t_idx) &
+                           " | " & hulls(frmComponents.h_idx) & " | " & chassis(frmComponents.c_idx))
+            End If
+#End If
             If Not WORKING Then
                 Return False
             End If
@@ -10192,6 +10210,8 @@ outta_here:
         Dim export_index = Array.IndexOf(args, "--export-test")
         If export_index >= 0 AndAlso export_index + 2 < args.Length Then
             Dim done_path = IO.Path.Combine(args(export_index + 2), "export_test_done.txt")
+            Dim skin_index = Array.IndexOf(args, "--skin")
+            If skin_index >= 0 AndAlso skin_index + 1 < args.Length Then export_test_skin = args(skin_index + 1)
             Try
                 run_export_test(args(export_index + 1), args(export_index + 2))
                 IO.File.WriteAllText(done_path, "ok")
@@ -10210,6 +10230,7 @@ outta_here:
     End Function
 
     Private export_test_running As Boolean = False   ' set only by the --export-test switch (Debug builds)
+    Private export_test_skin As String = ""          ' --skin <text> after --export-test (Debug builds)
 
 #If DEBUG Then
     Private Sub run_export_test(tank As String, folder As String)

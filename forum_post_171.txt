@@ -8,7 +8,8 @@ TANK EXPORTER IS NOW 64-BIT
 - You need 64-bit Windows and the Microsoft Visual C++ 2015-2022 Redistributable (x64).
 
 FBX GOES THROUGH BLENDER NOW
-- Install Blender 4.2 or newer. Tank Exporter checks for it on first run.
+- Install Blender 4.2 LTS, the tested version. Get the newest blender-4.2.xx-windows-x64.msi (4.2.23 right now) from https://download.blender.org/release/Blender4.2/ and install it in its default folder. Tank Exporter checks for it on first run.
+- Don't use the Microsoft Store version of Blender. Windows won't let other programs run it, so Tank Exporter can't use it.
 - If Blender is installed somewhere else (Steam, a portable folder, another drive), click Browse and pick blender.exe. Tank Exporter remembers it.
 - Export FBX, Import FBX and Import Primitives FBX all use Blender. FBX files from older versions still import with their part names.
 - Blender can't read FBX 2009 or ASCII FBX files. Convert those with Autodesk's FBX Converter first.
