@@ -19,6 +19,14 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 
 [Join The Forums](https://tnmshouse.com)
 
+## Version 172
+**Fixes**
+- Skins (3D styles): parts with several texture groups now get the right texture on each one. The equipment, nets and other add-ons on the hull and turret used to get the hull or turret paint, both on screen and in every export. Tested on 23 skins across 11 tanks.
+- Tanks whose files the game moved into the particles packages load again, like the regular Maus hull, the Sherman Crab, the FV230 Canopener and about 110 skin parts. The game split the old particles.pkg into particles-part1.pkg and -part2.pkg.
+- A part with no texture no longer stops the export. The T110E3 ProgressionStyle skin has one: its placeholder turret.
+- Tank Exporter no longer leaves debug log files in your Temp folder.
+- The Blender download link and the installer now point to Blender 4.2 LTS, the tested version, and warn against the Microsoft Store copy.
+
 ## Version 171
 **Tank Exporter is now 64-bit.**
 - No more 32-bit memory limit. Same OpenGL renderer as before.
@@ -67,9 +75,6 @@ https://github.com/mikeoverbay/TankExporter/issues/23
 - Moving from the old Program Files (x86) install means one fresh first run: set the game path again and let it build the item list once.
 
 **Fixes**
-- Skins (3D styles): parts with several texture groups now get the right texture on each one. The equipment, nets and other add-ons on the hull and turret used to get the hull or turret paint, both on screen and in every export. Tested on 23 skins across 11 tanks.
-- Tanks whose files the game moved into the particles packages load again, like the regular Maus hull, the Sherman Crab, the FV230 Canopener and about 110 skin parts. The game split the old particles.pkg into particles-part1.pkg and -part2.pkg.
-- A part with no texture no longer stops the export. The T110E3 ProgressionStyle skin has one: its placeholder turret.
 - Loading .primitives_processed files directly works again, with textures (buildings too). Opening one from Explorer with Tank Exporter ("Open with") loads it too.
 - Tanks whose files a game patch moved to another package part load again (for example A14_T30, and the tier 8 tanks now in vehicles_level_08-part4).
 - The item list is no longer rebuilt at every start, only on a fresh install or when the game folder changes.
